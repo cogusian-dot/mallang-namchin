@@ -1,11 +1,11 @@
 'use strict';
 const $ = s => document.querySelector(s), stage = $('#stage');
 // ── 저장되는 상태 ──
-const S = { name: '재혁이', hunger: 70, energy: 80, happy: 70, exp: 0, train: 0, look: { ...DEFAULT_LOOK }, photos: {}, t: Date.now(), needToilet: false };
+const S = { name: '재혁이', hunger: 70, energy: 80, happy: 70, exp: 0, train: 0, voice: 'rounded', look: { ...DEFAULT_LOOK }, photos: {}, t: Date.now(), needToilet: false };
 let lsT = 0, db = null, assets = null, dirty = false; const DOC = 'game/state', LSK = 'mallang-namchin';
 const hourNow = () => window.__hour ?? (new Date().getHours() + new Date().getMinutes() / 60);
 const isNight = () => { const h = hourNow(); return h >= 0 && h < 8; };
-function applySave(o) { if (!o) return; for (const k of ['name', 'hunger', 'energy', 'happy', 'exp', 'train', 't', 'needToilet']) if (typeof o[k] === typeof S[k]) S[k] = o[k]; if (S.name === '남친') S.name = '재혁이'; if (o.look) for (const k in LOOKS) if (LOOKS[k].some(x => x[0] === o.look[k])) S.look[k] = o.look[k]; if (o.photos) S.photos = { ...o.photos }; const h = clamp((Date.now() - S.t) / 36e5, 0, 48); S.hunger = Math.max(20, S.hunger - h * 5); S.energy = clamp(S.energy + h * 6, 0, 100); S.happy = Math.max(35, S.happy - h * 1.5); S.t = Date.now(); }
+function applySave(o) { if (!o) return; if (VOICES.some(v => v[0] === o.voice)) S.voice = Voice.name = o.voice; for (const k of ['name', 'hunger', 'energy', 'happy', 'exp', 'train', 't', 'needToilet']) if (typeof o[k] === typeof S[k]) S[k] = o[k]; if (S.name === '남친') S.name = '재혁이'; if (o.look) for (const k in LOOKS) if (LOOKS[k].some(x => x[0] === o.look[k])) S.look[k] = o.look[k]; if (o.photos) S.photos = { ...o.photos }; const h = clamp((Date.now() - S.t) / 36e5, 0, 48); S.hunger = Math.max(20, S.hunger - h * 5); S.energy = clamp(S.energy + h * 6, 0, 100); S.happy = Math.max(35, S.happy - h * 1.5); S.t = Date.now(); }
 let saving = false; async function save(force) { S.t = Date.now(); const o = JSON.parse(JSON.stringify(S)); try { localStorage.setItem(LSK, JSON.stringify(o)); } catch (e) { } dirty = true; if (!force || !db || saving) return; saving = true; dirty = false; try { await db.doc(DOC).set(o); } catch (e) { dirty = true; } saving = false; }
 
 // ── 장면 ──
@@ -40,7 +40,7 @@ function stepFX(dt) { for (let i = FX.length; i--;) { const f = FX[i]; f.t += dt
 
 // ── 말풍선 ──
 const bub = $('#bubble'); let bubT = 0;
-function say(t, d) { t = AB.make(dots(t)); bub.textContent = t; bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('on', 'pop'); bubT = d || clamp(1.8 + t.length * .09, 2.2, 7.5); }
+function say(t, d, chat) { t = AB.make(dots(t)); if (!asking) Voice.say(t, chat); bub.textContent = t; bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('on', 'pop'); bubT = d || clamp(1.8 + t.length * .09, 2.2, 7.5); }
 
 // ── 행동 엔진: 각 행동은 제너레이터, 새 행동이 오면 바로 갈아타요 ──
 let doneFlag = false, nightOver = false, patT = 0, buttT = 0; const throwDone = () => { doneFlag = true; }; // wait를 일찍 끝내기
@@ -82,27 +82,26 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = V();
 function setArms(u, sq) { for (const { s, im, h } of armSet) { const k = 1 - sq * .1, c = new THREE.CatmullRomCurve3([V(s * 1.7, -.5, 4.2), V(s * 1.55, .35, 2.7), V(s * 1.2 * k, .92, 1.45), V(s * .86 * k, 1.12 + s * .1, .55), V(s * .74 * k, 1.16 + s * .1, -.1), V(s * .42, 1.18 + s * .1, -.52), V(-s * .12, 1.18 + s * .1, -.6)]), U = .12 + u * .88; for (let i = 0; i < ARM_N; i++) { const t = i / (ARM_N - 1) * U, p = c.getPoint(t), r = .235 - t * .06; _m.compose(p, _q, _s.set(r, r, r)); im.setMatrixAt(i, _m); } im.instanceMatrix.needsUpdate = true; const e = c.getPoint(U), d = c.getTangent(U); h.position.copy(e).addScaledVector(d, .12); h.quaternion.setFromUnitVectors(V(0, 1, 0), d); } }
 // 셀카: 폰 위치의 카메라로 방을 한 번 더 그려서 사진으로 만들어요
 let selfieOn = false, lastSelfie = 0; 
-const SELFIES = [ // 재혁이 셀카 포즈들
-  { id: 'wink', eyes: 'wink', mouth: 'grin' },
-  { id: 'heart', eyes: 'open', mouth: 'smile', heart: true, dark: .55, clip: true },
-  { id: 'duck', eyes: 'half', mouth: 'duck', low: true },
-  { id: 'pillow', bed: true, eyes: 'half', mouth: 'smirk', roll: .62, clip: true, cap: '채현이 사랑해', film: true },
-  { id: 'dark', bed: true, eyes: 'open', mouth: 'flat', roll: .85, dark: .75, close: true, clip: true, cap: '언제와ㅏㅏ보고시퍼' },
-  { id: 'blanket', bed: true, eyes: 'open', mouth: 'smile', roll: .3, cover: true, cap: '채랭이 보고싶다' },
-  { id: 'happy', bed: true, eyes: 'happy', mouth: 'smile', roll: -.35, cap: '잘자아' },
+const SELFIES = [ // 전부 침대에 누워 이불 덮고 찍는 셀카
+  { id: 'wink', eyes: 'wink', mouth: 'grin', roll: .45, cap: '채랭 잘자' },
+  { id: 'heart', eyes: 'open', mouth: 'smile', roll: .55, heart: true, far: true, dark: .45, clip: true, cap: '사랑해에' },
+  { id: 'duck', eyes: 'half', mouth: 'duck', roll: .25, cap: '나 이제 잔다' },
+  { id: 'pillow', eyes: 'half', mouth: 'smirk', roll: .62, clip: true, cap: '채현이 사랑해', film: true },
+  { id: 'dark', eyes: 'open', mouth: 'flat', roll: .85, dark: .75, close: true, clip: true, cap: '언제와ㅏㅏ보고시퍼' },
+  { id: 'blanket', eyes: 'open', mouth: 'smile', roll: .3, cover: true, cap: '채랭이 보고싶다' },
+  { id: 'happy', eyes: 'happy', mouth: 'smile', roll: -.35, cap: '잘자아' },
 ];
 let shots = [], lastPose = '';
 function snapSelfie(q, small) {
-  const sc = new THREE.PerspectiveCamera(q.bed ? 58 : 74, W / H, .1, 40); C.root.updateMatrixWorld(true);
-  if (q.bed) { const f = V(0, -.1, 0); C.skull.localToWorld(f); const a = Math.atan2(Math.cos(C.P.rz), -Math.sin(C.P.rz)) - q.roll, d = (q.close ? 2.15 : 2.5) * Math.max(1, .5 / cam.aspect); sc.up.set(Math.cos(a), Math.sin(a), 0); sc.position.set(f.x + .12, f.y + .22, f.z + d); sc.lookAt(f.x + (q.close ? 0 : .12), f.y + (q.cover ? .02 : -.02), f.z); }
-  else { const p = q.heart ? V(.06, 2.15, 3.3) : q.low ? V(.25, 1.0, 2.35) : V(.5, 2.75, 2.5), t = q.heart ? V(0, 1.92, 0) : q.low ? V(.03, 1.98, 0) : V(.04, 1.78, 0); root.localToWorld(p); root.localToWorld(t); sc.position.copy(p); sc.lookAt(t); }
+  const sc = new THREE.PerspectiveCamera(58, W / H, .1, 40); C.root.updateMatrixWorld(true);
+  { const f = q.heart ? V(0, .02, .3) : V(0, -.22, 0); C.skull.localToWorld(f); const a = Math.atan2(Math.cos(C.P.rz), -Math.sin(C.P.rz)) - q.roll, d = (q.close ? 2.15 : q.far ? 3.1 : 2.75) * Math.max(1, .5 / cam.aspect); sc.up.set(Math.cos(a), Math.sin(a), 0); sc.position.set(f.x + .12, f.y + .22, f.z + d); sc.lookAt(f.x + (q.close ? 0 : .12), f.y + (q.cover ? .02 : -.02), f.z); }
   sc.updateMatrixWorld(); phone.visible = false; const hid = FX.map(f => f.g).filter(g => g.visible); hid.forEach(g => g.visible = false);
-  const k = [hemi.intensity, sun.intensity, lamp.intensity, fill.intensity], L = 1 - (q.dark || (q.bed ? .22 : 0)); hemi.intensity = .85 * L; sun.intensity = 1.05 * L; lamp.intensity = q.bed && !q.dark ? .7 : 0; fill.intensity = q.dark ? .5 : .25; R3.render(scene, sc);
+  const k = [hemi.intensity, sun.intensity, lamp.intensity, fill.intensity], L = 1 - (q.dark || .22); hemi.intensity = .85 * L; sun.intensity = 1.05 * L; lamp.intensity = q.dark ? 0 : .7; fill.intensity = q.dark ? .5 : .25; R3.render(scene, sc);
   const src = R3.domElement, w = Math.min(src.width, src.height * .75), h = w / .75, cv = document.createElement('canvas'), X = cv.width = small ? 420 : 720, Y = cv.height = X / .75, g = cv.getContext('2d'); g.save(); g.translate(X, 0); g.scale(-1, 1); // 셀카는 좌우 반전
   if (q.film) { g.fillStyle = '#0B0B0C'; g.fillRect(0, 0, X, Y); const b = X * .92; g.drawImage(src, (src.width - w) / 2, (src.height - w) / 2 - h * .02, w, w, X * .04, Y * .1, b, b); } else g.drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, X, Y); g.restore();
   if (q.dark) { const v = g.createRadialGradient(X / 2, Y / 2, X * .2, X / 2, Y / 2, X * .85); v.addColorStop(0, 'rgba(8,8,20,0)'); v.addColorStop(1, 'rgba(8,8,20,.7)'); g.fillStyle = v; g.fillRect(0, 0, X, Y); }
   if (q.film) { g.fillStyle = '#F2A33A'; g.font = `${X * .026}px Jua, sans-serif`; g.textAlign = 'left'; g.fillText('▶ 12A', X * .05, Y * .075); g.textAlign = 'right'; g.fillText('채랭 400', X * .95, Y * .075); }
-  if (q.cap) { g.font = `${X * .052}px Jua, sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = q.film ? 0 : 10; g.fillText(q.cap, X / 2, q.film ? Y * .87 : Y * .83); }
+  if (q.cap) { g.font = `${X * .052}px Jua, sans-serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = q.film ? 0 : 10; if (!q.film) { g.lineWidth = X * .012; g.lineJoin = 'round'; g.strokeStyle = 'rgba(40,40,60,.55)'; g.strokeText(q.cap, X / 2, Y * .83); } g.fillText(q.cap, X / 2, q.film ? Y * .87 : Y * .83); }
   hid.forEach(g => g.visible = true); phone.visible = true; [hemi.intensity, sun.intensity, lamp.intensity, fill.intensity] = k; return cv;
 }
 function flash() { const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); Sound.shutter(); }
@@ -170,13 +169,12 @@ const A = {
     yield* wait(rand(20, 28), e => { const w = e * 3.4 * PI / 2, s = Math.sin(w), B = Math.floor(e * 3.4); C.T.sway = s * .1; C.T.hZ = -s * .16; C.T.hy = .55 + Math.abs(s) * .05; C.hands(-.5, .4 + s * .1, .25, .5, .4 - s * .1, .25); C.T.FL.y = .08 + Math.max(0, s) * .08; C.T.FR.y = .08 + Math.max(0, -s) * .08; if (B > b) { b = B; if (B % 2 === 0 || Math.random() < .4) Sound.pluck(pick(sc)); if (B % 4 === 0) Sound.pluck(131); if (B % 5 === 0) fx('note', headTop(.3).add(V(rand(-.9, .9), 0, 0)), V(rand(-.2, .2), .6, .1), 1.8, { sway: .8 }); } }); gain({ happy: 7 }, 4); },
   * selfie() { // 자기 전 셀카 → 메시지로 도착
     const q = SELFIES.find(p => p.id === window.__pose) || pick(SELFIES.filter(p => p.id !== lastPose)); lastPose = q.id; setStatus('채현이한테 보낼 셀카 찍는 중'); let hold;
-    if (q.bed) { yield* A.lie(); dimT = q.dark ? .9 : .4; RM.blanketH = 2.05; RM.blanketX = q.cover ? .64 : .92; phone.visible = selfieOn = true; Sound.pop(); C.expr('open', 'smile', { blush: .45 });
-      hold = e => { C.hands(-.2, .7, .42, .62, 1.0 + Math.sin(e * 2) * .015, 1.0); C.T.hZ = .04 + Math.sin(e * 1.7) * .035; C.T.hY = Math.sin(e * 1.2) * .06; }; }
-    else { yield* walk(-1.7, .5, 1.9); yield* turn(0); phone.visible = selfieOn = true; Sound.pop(); C.expr('open', 'smile', { blush: .5 }); dimT = q.dark ? .5 : 0;
-      hold = q.heart ? e => { C.hands(-.56, 1.42, .9, .56, 1.42, .9); C.T.hZ = Math.sin(e * 2.4) * .06; C.T.hX = -.04; } : e => { C.hands(-.42, .96, .5, .8, (q.low ? .7 : 1.16) + Math.sin(e * 2) * .02, .72); C.T.hZ = -.12; C.T.hX = q.low ? -.02 : -.1; C.T.hY = .14; }; }
-    C.handK = 14; yield* wait(1.2, hold); C.heartHands.visible = !!q.heart; if (q.heart) phone.visible = false; C.expr(q.eyes, q.mouth, { blush: .75, browA: q.id === 'duck' ? -1 : 0 }); yield* wait(.8, hold); yield* shoot(q, hold); C.heartHands.visible = false; phone.visible = true;
+    yield* A.lie(); dimT = q.dark ? .9 : .4; RM.blanketH = 2.05; RM.blanketX = q.cover ? .64 : .8; phone.visible = selfieOn = true; Sound.pop(); C.expr('open', 'smile', { blush: .45 });
+      hold = e => { C.hands(-.2, .7, .42, .62, 1.0 + Math.sin(e * 2) * .015, 1.0); C.T.hZ = .04 + Math.sin(e * 1.7) * .035; C.T.hY = Math.sin(e * 1.2) * .06; };
+    if (q.heart) hold = e => { C.hands(-.56, 1.42, .9, .56, 1.42, .9); C.T.hZ = .04 + Math.sin(e * 2.4) * .05; };
+    C.handK = 14; yield* wait(1.2, hold); C.heartHands.visible = !!q.heart; C.heartHands.position.set(0, 1.5, 1.0); C.heartHands.scale.setScalar(.9); if (q.heart) phone.visible = false; C.expr(q.eyes, q.mouth, { blush: .75, browA: q.id === 'duck' ? -1 : 0 }); yield* wait(.8, hold); yield* shoot(q, hold); C.heartHands.visible = false; phone.visible = true;
     C.expr('open', 'smile', { blush: .6 }); yield* wait(1, e => { C.hands(-.26, .62, .6, .26, .62 + Math.sin(e * 22) * .015, .6); C.T.hX = .12; }); sendSelfie(); C.expr('happy', 'smile', { blush: .8 }); C.T.hX = C.T.hY = C.T.hZ = 0; say('채랭아 잘자 사랑해', 4.5); burst('heart', 6, headTop(.4), 1.2);
-    yield* wait(2.4, e => { if (q.bed) C.hands(-.2, .7, .42, .5, .95 + Math.sin(e * 8) * .06, .6); else { C.hands(-.53, .16, .1, .72, 1 + Math.sin(e * 10) * .1, .25); C.T.hZ = Math.sin(e * 5) * .07; } }); phone.visible = selfieOn = false; if (!q.bed) C.reset(); },
+    yield* wait(2.4, e => { C.hands(-.2, .7, .42, .5, .95 + Math.sin(e * 8) * .06, .6); }); phone.visible = selfieOn = false; },
   * lie() { if (posture === 'bed') return; yield* walk(-2.5, .1, 1.5); yield* wait(.5, () => C.hands(-.53, .16, .1, .2, 1.05, .6)); posture = 'bed'; C.reset(); C.rate = 9; C.glasses.visible = false; C.T.rz = 1.36; C.T.hZ = .02; C.hands(-.2, .7, .42, .24, .62, .42); C.T.FL.set(-.14, .1, .05); C.T.FR.set(.14, .16, .05); yield* hop(-2.12, .98, -1.98, 0, .55, .9); },
   * sleep(night) {
     const shot = (act && act.byUser) || (night && Date.now() - lastSelfie > 18e5); if (shot) { lastSelfie = Date.now(); yield* A.selfie(); }
@@ -275,6 +273,7 @@ function hitAt(e) {
   const o = ray.intersectObjects([...RM.photos.map(p => p.hit), RM.wardrobe], true)[0]; if (o) { if (o.object.userData.photo !== undefined) return { z: 'photo', i: o.object.userData.photo }; return { z: 'wardrobe' }; } return { z: 'room' };
 }
 const gl = $('#gl');
+addEventListener('pointerup', () => Voice.touch(), true);
 gl.addEventListener('pointerdown', e => { if (touch) return; Sound.init(); document.activeElement && document.activeElement.blur(); closePops(); if (!$('#msg').value) $('#dock').classList.remove('chatting'); const h = hitAt(e); touch = { ...h, id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, len: 0, amt: 0, px: panX }; try { gl.setPointerCapture(e.pointerId); } catch (x) { } if (!['room', 'photo', 'wardrobe'].includes(h.z)) { C.boing(.9); focus = 4; $('#hint').classList.add('gone'); } });
 gl.addEventListener('pointermove', e => {
   const t = touch; if (!t || e.pointerId !== t.id) return; const dx = e.clientX - t.lx, dy = e.clientY - t.ly; t.lx = e.clientX; t.ly = e.clientY; t.len += Math.hypot(dx, dy); const W = stage.clientWidth;
@@ -302,7 +301,7 @@ $('#dm').onclick = () => { $('#dm').classList.remove('on'); $('#sn').textContent
 const chatOpen = on => { closePops(); $('#dock').classList.toggle('chatting', on); if (on) $('#msg').focus(); };
 $('#b-chat').onclick = () => { Sound.init(); chatOpen(true); }; $('#cx').onclick = () => { $('#msg').blur(); chatOpen(false); };
 $('#b-closet').onclick = () => { Sound.init(); Sound.pop(); closePops(); openCloset(); };
-$('#b-snd').onclick = e => { Sound.init(); const on = Sound.toggle(); e.currentTarget.classList.toggle('off', !on); e.currentTarget.setAttribute('aria-label', on ? '소리 끄기' : '소리 켜기'); };
+$('#b-snd').onclick = e => { Sound.init(); const on = Sound.toggle(); if (!on) Voice.stop(); e.currentTarget.classList.toggle('off', !on); e.currentTarget.setAttribute('aria-label', on ? '소리 끄기' : '소리 켜기'); };
 const foods = $('#t-food'); for (const k in FOODS) { const b = document.createElement('button'); b.innerHTML = `<img alt=""><b>${FOODS[k].name}</b>` + (FOODS[k].tag ? `<small>${FOODS[k].tag}</small>` : ''); b.dataset.k = k; b.onclick = () => { closePops(); go('eat', k); yes(); }; foods.append(b); }
 document.querySelectorAll('#t-gym button').forEach(b => b.onclick = () => { closePops(); go(b.dataset.k); yes(); });
 // 버튼 그림은 게임 속 모델을 그대로 찍어서 써요
@@ -318,7 +317,7 @@ function thumbs() {
 }
 // 옷장
 const sheet = $('#sheet'); const openSheet = id => { document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== id); sheet.classList.add('on'); sheet.querySelector('.pane:not([hidden]) .x').focus({ preventScroll: true }); }, closeSheet = () => { sheet.classList.remove('on'); }; sheet.addEventListener('click', e => { if (e.target === sheet || e.target.closest('.x')) closeSheet(); }); addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closePops(); } });
-function openCloset() { $('#name').value = S.name; for (const k in LOOKS) { const w = $('#o-' + k); w.textContent = ''; for (const [v, label, col] of LOOKS[k]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; if (col) { const i = document.createElement('i'); i.style.background = col; b.append(i); } b.append(label); b.setAttribute('aria-pressed', S.look[k] === v); b.onclick = () => { S.look[k] = v; C.setLook(S.look); C.boing(2.5); Sound.pop(); save(true); openCloset(); }; w.append(b); } } openSheet('p-closet'); }
+function openCloset() { $('#name').value = S.name; for (const k in LOOKS) { const w = $('#o-' + k); w.textContent = ''; for (const [v, label, col] of LOOKS[k]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; if (col) { const i = document.createElement('i'); i.style.background = col; b.append(i); } b.append(label); b.setAttribute('aria-pressed', S.look[k] === v); b.onclick = () => { S.look[k] = v; C.setLook(S.look); C.boing(2.5); Sound.pop(); save(true); openCloset(); }; w.append(b); } } { const w = $('#o-voice'); w.textContent = ''; $('#vh').hidden = w.hidden = !Voice.t; for (const [v, label] of VOICES) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = label; b.setAttribute('aria-pressed', S.voice === v); b.onclick = () => { S.voice = Voice.name = v; Voice.stop(); save(true); openCloset(); if (v) Voice.say('채랭아 잘자 사랑해'); }; w.append(b); } } openSheet('p-closet'); }
 $('#name').addEventListener('input', e => { S.name = e.target.value.trim().slice(0, 10) || '재혁이'; hud(); save(); });
 // 인생네컷
 let photoI = 0; const cvs = [], DEF = 5;
@@ -335,7 +334,7 @@ $('#file').addEventListener('change', async e => {
   msg.textContent = ok ? '벽에 붙였어요!' : '벽에 붙였지만 저장은 안 됐어요. 새로 열면 사라질 수 있어요.'; say(pick(['잘 나왔네', '이거 계속 붙여놔야지'])); gain({ happy: 5 }, 3);
 });
 // 채팅
-let asking = false; $('#chat').addEventListener('submit', async e => { e.preventDefault(); const q = $('#msg').value.trim(); if (!q || asking) return; Sound.init(); $('#msg').value = ''; closePops(); if (/놀려|놀리/.test(q) && !/마|말/.test(q) && !locked) { focus = 5; go('tease'); return; } asking = true; $('#send').disabled = true; focus = 3; say('음', 60); const love = LOVE_RE.test(q); const a = await Talk.reply(q.slice(0, 300), { name: S.name, act: S.actName, hunger: S.hunger, energy: S.energy }); asking = false; $('#send').disabled = false; Sound.pop(); chatHold = performance.now() + clamp(3 + a.length * .1, 4, 16) * 1000; say(a, clamp(3 + a.length * .1, 4, 16)); C.boing(1.4); focus = 5;
+let asking = false; $('#chat').addEventListener('submit', async e => { e.preventDefault(); const q = $('#msg').value.trim(); if (!q || asking) return; Sound.init(); $('#msg').value = ''; closePops(); if (/놀려|놀리/.test(q) && !/마|말/.test(q) && !locked) { focus = 5; go('tease'); return; } asking = true; $('#send').disabled = true; focus = 3; say('음', 60); const love = LOVE_RE.test(q); const a = await Talk.reply(q.slice(0, 300), { name: S.name, act: S.actName, hunger: S.hunger, energy: S.energy }); asking = false; $('#send').disabled = false; Sound.pop(); chatHold = performance.now() + clamp(3 + a.length * .1, 4, 16) * 1000; say(a, clamp(3 + a.length * .1, 4, 16), true); C.boing(1.4); focus = 5;
   const [mk, tz] = moodOf(a, HEAVY.test(q)), free = !act || ['idle', 'mutter', 'tease', 'reply', 'hello', 'music', 'study'].includes(act.key); if (free && !locked) go('reply', [a, mk, tz]); else if (act && act.key !== 'sleep' && !locked) { const E = (tz && SLY[mk]) || FACE[mk]; C.expr(E[0], E[1], E[2]); }
   if (love) { burst('heart', 7, headTop(.4), 1.4); gain({ happy: 5 }, 3);  } else gain({ happy: 2 }, 2); });
 
@@ -351,7 +350,7 @@ function stepCam(dt) {
 let thY = 140; const bv = V(), th = $('#think'), tctx = $('#tg').getContext('2d'); function stepBubble(dt) { bubT -= dt; th.classList.toggle('on', (gaming && !!match) || sad); th.classList.toggle('wish', sad); if (bubT < 0) bub.classList.remove('on'); C.skull.getWorldPosition(bv); if (posture === 'bed') bv.x += .2; bv.y += (posture === 'bed' ? 1.0 : C.look.frog ? 1.25 : 1.02) * K; bv.project(cam); const w = bub.offsetWidth / 2 + 10, x = (bv.x + 1) / 2 * W, y = (1 - bv.y) / 2 * H, X = clamp(x, w, W - w); bub.style.translate = `${X - bub.offsetWidth / 2}px ${Math.max(96, y - bub.offsetHeight - 8)}px`; { const tw = th.offsetWidth, tX = clamp(x, tw / 2 + 6, W - tw / 2 - 6), top = bubT > 0 ? y - bub.offsetHeight - 8 - th.offsetHeight * .82 : y - th.offsetHeight - 2; thY = damp(thY, Math.max(112, top), 12, dt); th.style.transform = `translate(${tX - tw / 2}px,${thY}px)`; } bub.style.setProperty('--tail', clamp(x - X + bub.offsetWidth / 2, 22, bub.offsetWidth - 22) + 'px'); }
 let last = 0, tick = 0, scr = 0, wasStudy = false;
 function frame(dt) {
-  stepAct(dt); C.update(dt); stepFX(dt);
+  stepAct(dt); C.talking = Voice.speaking; C.update(dt); stepFX(dt);
   if (phone.visible && selfieOn) { phone.position.copy(C.arm.R.end.position); phone.position.y += .16; phone.position.z += .06; phone.rotation.set(-.12, -.3, PI / 2); } else if (phone.visible) { phone.rotation.set(0, 0, 0); phone.position.copy(C.arm.L.end.position).add(C.arm.R.end.position).multiplyScalar(.5); phone.position.z += .04; phone.position.y += .06; }
   RM.doorOpen = damp(RM.doorOpen, RM.doorT, 9, dt); RM.door.rotation.y = RM.doorOpen * 1.5; const b = RM.blanket; b.scale.y = damp(b.scale.y, RM.blanketH, 7, dt); b.position.x = damp(b.position.x, RM.blanketX, 7, dt); b.scale.x = RM.blanketX > .5 ? .86 : 1; b.position.y = .69 + b.scale.y * .2; RM.bear.position.y = .98 + (b.scale.y - .45) * .42; C.root.visible = !(locked && RM.doorOpen < .03);
   DIM = damp(DIM, dimT, 2.5, dt); applyLight(); glow.intensity = damp(glow.intensity, studying ? .5 : 0, 4, dt); RM.gem.rotation.y += dt; RM.bear.rotation.z = Math.sin(C.time * .8) * .02;
@@ -361,10 +360,10 @@ function frame(dt) {
 }
 function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; if (!document.hidden && !window.__pause) frame(dt); }
 function boot() {
-  try { const o = JSON.parse(localStorage.getItem(LSK)); lsT = o && o.t || 0; applySave(o); } catch (e) { } C.setLook(S.look); C.bulk = 1 + Math.min(.3, S.train * .02); hud(); setStatus('idle'); thumbs(); for (let i = 0; i < DEF; i++) loadPhoto(i); Talk.init();
+  try { const o = JSON.parse(localStorage.getItem(LSK)); lsT = o && o.t || 0; applySave(o); } catch (e) { } C.setLook(S.look); C.bulk = 1 + Math.min(.3, S.train * .02); hud(); setStatus('idle'); thumbs(); for (let i = 0; i < DEF; i++) loadPhoto(i); Talk.init(); Voice.onReady = () => { if (!$('#p-closet').hidden && sheet.classList.contains('on')) openCloset(); }; Voice.init();
   if (window.claude && claude.use) { claude.use('assets').then(a => assets = a).catch(() => { }); claude.use('db').then(async d => { if (!d) return; const s = await d.doc(DOC).get(); const o = s.exists ? s.data() : null; if (o && (o.t || 0) > lsT) { applySave(JSON.parse(JSON.stringify(o))); C.setLook(S.look); C.bulk = 1 + Math.min(.3, S.train * .02); hud(); for (let i = 0; i < DEF; i++) if (S.photos[i]) loadPhoto(i); } db = d; }).catch(() => { }); }
   const h = window.claude && claude.hot; if (h) { h.snapshot && h.snapshot(() => ({ draft: $('#msg').value })); const d = x => { if (x && x.draft) { $('#msg').value = x.draft; $('#dock').classList.add('chatting'); } }; h.ready ? h.ready(d) : d(h.data); }
   document.fonts && document.fonts.load('20px Jua', '화장실GG').then(() => { RM.setSign(false); RM.drawScreen('idle'); RM.neonTex.redraw(RM.neonDraw); RM.posters.forEach(p => p.material.map.redraw(p.userData.f)); }).catch(() => { });
-  if (US.special()) { say(US.special(), 7); setTimeout(() => { burst('heart', 12, headTop(.4), 1.8); burst('star', 8, headTop(.4), 2.2); }, 600); } else greet(); let away = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { away = Date.now(); save(true); } else if (away && Date.now() - away > 18e4 && !locked && !(act && act.key === 'sleep')) greet(); }); requestAnimationFrame(loop); $('#load').classList.add('gone'); setTimeout(() => $('#hint').classList.add('gone'), 9000);
+  if (US.special()) { say(US.special(), 7); setTimeout(() => { burst('heart', 12, headTop(.4), 1.8); burst('star', 8, headTop(.4), 2.2); }, 600); } else greet(); let away = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { Voice.stop(); away = Date.now(); save(true); } else if (away && Date.now() - away > 18e4 && !locked && !(act && act.key === 'sleep')) greet(); }); requestAnimationFrame(loop); $('#load').classList.add('gone'); setTimeout(() => $('#hint').classList.add('gone'), 9000);
 }
 boot();
