@@ -12,4 +12,5 @@
 
 - 레벨, 옷, 바꾼 벽 사진은 각자 자기 휴대폰 브라우저에만 저장돼요.
 - 채팅은 준비된 대사로만 답해요.
+- 목소리는 [Supertonic](https://github.com/supertone-inc/supertonic)으로 만든 AI 음성이에요. 실제 사람의 목소리가 아니에요.
 - 3D는 [three.js](https://threejs.org) (MIT License)를 써요.
