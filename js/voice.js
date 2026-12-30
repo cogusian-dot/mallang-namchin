@@ -23,6 +23,6 @@ const Voice = {
     if (!chat && this.busy === 2) return; const id = ++this.token; this.busy = chat ? 2 : 1; const o = { voice: this.name }; if (!chat) o.language = 'ko'; // 채팅 답을 읽는 중에는 혼잣말로 끊지 않아요
     this.t.speak(s, o).catch(e => { const c = e && e.code; if (c === 'rate_limited') this.wait = performance.now() + 30000; else if (c === 'not_granted') { this.t = null; this.onReady && this.onReady(); } else if (id === this.token && !this.unlocked) this.missed = [text, now]; }).then(() => { if (id === this.token) { this.busy = 0; this.speaking = false; } });
   },
-  touch() { const first = !this.unlocked; this.unlocked = true; const m = this.missed; this.missed = null; if (m && performance.now() - m[1] < 6000) this.say(m[0]); else if (first && this.t && this.t.unlock) this.t.unlock(); }, // 첫 터치 전에 못 읽은 인사
+  touch() { const first = !this.unlocked; this.unlocked = true; if (first) this.firstAt = performance.now(); const m = this.missed; this.missed = null; if (m && performance.now() - m[1] < 15000) this.say(m[0]); else if (first && this.t && this.t.unlock) this.t.unlock(); }, // 첫 터치 전에 못 읽은 인사
   stop() { this.token++; this.busy = 0; this.speaking = false; if (this.t) try { this.t.stop(); } catch (e) { } },
 };
