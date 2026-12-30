@@ -34,7 +34,7 @@ const US = (() => {
 })();
 // 줄임말은 채현이 이름·별명으로 놀릴 때만: 대사 속 [[뜨거운 채랭이 말랑하게]] 를 앞 글자만 따서 "뜨채말"로 바꿔요
 const BAD_AB = /시발|씨발|병신|지랄|새끼|존나|섹스|자지|보지|느금|한남|한녀|노무|운지/;
-const AB = { full: '', short: '', make(t) { return t.replace(/\[\[(.+?)\]\]/g, (_, f) => { f = f.trim(); const w = f.split(/\s+/).map(x => (x.match(/[가-힣A-Za-z0-9]/) || [''])[0]).filter(Boolean), s = w.join(''); if (!/채현|채랭/.test(f) || w.length < 3 || w.length > 6 || BAD_AB.test(s)) return f; AB.full = f; AB.short = s; return s; }).replace(/\[\[|\]\]/g, ''); }, open: t => t.replace(/\[\[|\]\]/g, '') };
+const AB = { full: '', short: '', make(t) { return t.replace(/\[\[(.+?)\]\]/g, (_, f) => { f = f.trim(); const w = f.split(/\s+/).map(x => (x.match(/[가-힣A-Za-z0-9]/) || [''])[0]).filter(Boolean), s = w.join(''); if (!/채현|채랭/.test(f) || w.length < 3 || w.length > 6 || BAD_AB.test(s)) return f; AB.full = f; AB.short = s; return `${s}${_ === t.trim() ? '\n' : ' '}(${f})`; }).replace(/\[\[|\]\]/g, ''); }, open: t => t.replace(/\[\[|\]\]/g, '') };
 const HEAVY = /힘들|우울|슬퍼|슬프|미안|속상|불안|걱정|아파|아프|무서|죽|울었|싸웠|떨어졌/;
 const YES = ['웅', '엉', '알겠어', '웅 알겠어', '엉 알겠어', '웅웅'];
 const AB_TEASE = ['채현이 미지근 말랑 엉덩이', '뜨거운 채랭이 말랑하게', '말랑쫀득 채랭이 볼따구', '채랭이 뿡뿡 방구 대장', '채현이 탱탱 볼살 푸딩', '노릇노릇 채랭이 찹쌀떡'].map(x => `[[${x}]]`);
