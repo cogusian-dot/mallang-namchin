@@ -18,7 +18,7 @@ const sun = new THREE.DirectionalLight('#FFEFD6', 1.05); sun.position.set(3.5, 9
 const fill = new THREE.DirectionalLight('#CFE0FF', .3); fill.position.set(-6, 4, 6); scene.add(fill);
 const lamp = new THREE.PointLight('#FFB070', 0, 9, 2); lamp.position.set(-3.8, 2.6, -.8); scene.add(lamp);
 const glow = new THREE.PointLight('#FFD9B0', 0, 4, 2); glow.position.set(3.1, 2.1, -1.5); scene.add(glow);
-const RM = buildRoom(scene), C = new Character(); scene.add(C.root); C.root.position.set(0, 0, .75);
+const RM = buildRoom(scene); let C = new Character(); const HOST = C; scene.add(C.root); C.root.position.set(0, 0, .75);
 RM.setSky(hourNow());
 let DIM = 0, dimT = 0;
 function applyLight() { const n = hourNow() < 6.5 || hourNow() >= 18.5 ? .13 : 0, k = 1 - DIM * .62; hemi.intensity = (.72 - n) * k; sun.intensity = (1.05 - n * 1.4) * k; fill.intensity = .3 * k + DIM * .16; lamp.intensity = DIM * 1.5; hemi.color.set('#FFF6EA').lerp(new THREE.Color('#8D9BE0'), DIM * .75); }
@@ -40,12 +40,12 @@ function stepFX(dt) { for (let i = FX.length; i--;) { const f = FX[i]; f.t += dt
 
 // ── 말풍선 ──
 const bub = $('#bubble'); let bubT = 0;
-let lastSaid = ''; function say(t, d, chat) { t = AB.make(dots(t)); lastSaid = t; if (!asking) Voice.say(t, chat); bub.textContent = t; bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('on', 'pop'); bubT = d || clamp(1.8 + t.length * .09, 2.2, 7.5); }
+let lastSaid = '', bubWho = C; function say(t, d, chat) { if (C !== HOST) return guestSay(t, d); bubWho = HOST; bub.classList.remove('her'); t = AB.make(dots(t)); lastSaid = t; if (!asking) Voice.say(t, chat); bub.textContent = t; bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('on', 'pop'); bubT = d || clamp(1.8 + t.length * .09, 2.2, 7.5); }
 
 // ── 행동 엔진: 각 행동은 제너레이터, 새 행동이 오면 바로 갈아타요 ──
 let doneFlag = false, nightOver = false, patT = 0, buttT = 0; const throwDone = () => { doneFlag = true; }; // wait를 일찍 끝내기
 let act = null, posture = 'floor', idleT = 1.2, lastAuto = '', pending = null, locked = false, hurry = false;
-const STATUS = { idle: '뒹굴뒹굴 쉬는 중', study: '클로드로 편입수학 푸는 중', phone: '와리하는 중', music: '노래 듣는 중', eat: '냠냠 먹는 중', pushup: '푸시업 하는 중', pullup: '철봉 하는 중', nap: '낮잠 자는 중', night: '밤잠 자는 중', toilet: '화장실에 있는 중', react: '채현이랑 노는 중', reply: '채현이랑 얘기 중', mutter: '혼잣말 하는 중', tease: '채현이 놀리는 중', newyear: '새해 맞이하는 중' };
+const STATUS = { idle: '뒹굴뒹굴 쉬는 중', study: '클로드로 편입수학 푸는 중', phone: '와리하는 중', music: '노래 듣는 중', eat: '냠냠 먹는 중', pushup: '푸시업 하는 중', pullup: '철봉 하는 중', nap: '낮잠 자는 중', night: '밤잠 자는 중', toilet: '화장실에 있는 중', react: '채현이랑 노는 중', reply: '채현이랑 얘기 중', mutter: '혼잣말 하는 중', tease: '채현이 놀리는 중', newyear: '새해 맞이하는 중', visit: '채랭이랑 노는 중' };
 const setStatus = k => { $('#status').textContent = STATUS[k] || k; S.actName = STATUS[k] || k; };
 function run(name, gen, byUser, key = name) {
   if (act && act.key === 'newyear') return; // 새해 장면은 끝까지
@@ -56,7 +56,7 @@ function resetProps() { RM.table.visible = RM.bar.visible = false; studying = fa
 let camOff = 0, food = null, piece = null, gaming = false, bopping = false, studying = false, studyT = 0;
 const phone = grp(C.tilt); { box(phone, '#23222A', .56, .29, .045, 0, 0, 0, .03); box(phone, '#5C86A8', .13, .1, .02, .17, .06, .03, .02); for (const y of [.035, .085]) { const l = ell(phone, M('#15151B', { r: .2 }), .022, .022, .012, .17, y, .042); } ell(phone, M('#4B4A55'), .03, .03, .006, -.05, 0, .024); } phone.visible = false;
 function* wait(t, fn) { let e = 0; while (e < t) { const dt = yield; e += dt; fn && fn(e, dt); if (doneFlag) { doneFlag = false; return; } } }
-const root = C.root;
+let root = C.root;
 const angTo = (a, b) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d; };
 function* turn(y, t = .28) { const a = root.rotation.y, d = angTo(a, y); if (Math.abs(d) < .02) return; yield* wait(t, e => { root.rotation.y = a + d * Math.min(1, e / t) ** .6; }); }
 function* hop(x, y, z, yaw, t = .42, h = .55) { const p = root.position.clone(), a = root.rotation.y, d = angTo(a, yaw); C.sqV += 2; Sound.boing(); yield* wait(t, e => { const u = Math.min(1, e / t); root.position.set(p.x + (x - p.x) * u, p.y + (y - p.y) * u + Math.sin(u * PI) * h, p.z + (z - p.z) * u); root.rotation.y = a + d * u; }); C.sqV += 3; }
@@ -254,10 +254,11 @@ function* act1([text, k], { tease = false, quiet = false, dur = 3.2 } = {}) { //
 const HELLO = [['채현이 등장!', 'happy', 'grin', 'star'], ['채랭 보고싶었어', 'happy', 'smile', 'heart'], ['왜 이제와~ 똥싸고 왔어?', 'half', 'flat', 'poop']]; // 들어올 때 인사
 function greet() { const q = season(); if (q) { const o = pick(q); return run('react', act1(o, { dur: clamp(2 + o[0].length * .07, 3.4, 7) }), false, 'hello'); } let last = -1; try { last = +(localStorage.getItem(LSK + '-hi') ?? -1); } catch (e) { } const i = pick([0, 1, 2].filter(x => x !== last)); try { localStorage.setItem(LSK + '-hi', i); } catch (e) { } go('hello', i, false); }
 const NAMES = { hug: 'react', hello: 'react', pat: 'react', squish: 'react', pull: 'react', kiss: 'react', chest: 'react', butt: 'react', tickle: 'react' };
-const go = (k, arg, user = true) => { run(NAMES[k] || (k === 'sleep' ? (arg ? 'night' : 'nap') : k), A[k](arg), user, k); };
+const go = (k, arg, user = true) => { if (act && act.key === 'visit') return visitAsk(k, arg, user); run(NAMES[k] || (k === 'sleep' ? (arg ? 'night' : 'nap') : k), A[k](arg), user, k); };
 function auto() { // 스스로 하는 일 고르기
   if (S.needToilet && lastAuto !== 'toilet') { lastAuto = 'toilet'; return go('toilet', false, false); }
   if (isNight()) { lastAuto = 'sleep'; return go('sleep', true, false); }
+  if (C.time - lastVisit > 200 && Math.random() < .3) { lastAuto = 'visit'; return go('visit', false, false); }
   if (S.hunger < 35) { lastAuto = 'eat'; return go('eat', pick(Object.keys(FOODS)), false); } if (S.energy < 22) { lastAuto = 'sleep'; return go('sleep', false, false); }
   const w = { study: 3, phone: 3.2, music: 2, pushup: 1.2, pullup: 1.2, idle: 1.2, mutter: 2.4, tease: 2.2, sleep: .6, eat: S.hunger < 72 ? 1.2 : 0 }; delete w[lastAuto]; let r = Math.random() * Object.values(w).reduce((a, b) => a + b); let k; for (k in w) if ((r -= w[k]) < 0) break; lastAuto = k; go(k, k === 'eat' ? pick(Object.keys(FOODS)) : false, false);
 }
@@ -350,13 +351,13 @@ let W = 0, H = 0; const resize = () => { W = stage.clientWidth; H = stage.client
 function stepCam(dt) {
   if (!touch) { panT -= dt; if (panT < 0) panX = damp(panX, 0, 2.5, dt); } focus -= dt; const p = root.position, hidden = p.z < -2.6;
   const fz = focus > 0 && !hidden && !sheet.classList.contains('on') ? 1 : 0; cv3.z = damp(cv3.z, fz ? .8 : studying ? .84 : 1, 4, dt); const busyY = posture === 'chair' ? .55 : posture === 'bed' ? .35 : 0; cv3.y = damp(cv3.y, 1.98 + (gaming || sad ? .3 : 0) + busyY * .5 + (1 - cv3.z) * .9, 4, dt);
-  const want = clamp((posture === 'bed' ? -2.85 : posture === 'chair' ? 2.6 : p.x * .9 + camOff) + panX, -3.0, 2.75); cv3.x = damp(cv3.x, want, 4.5, dt);
+  const want = clamp((posture === 'bed' ? -2.85 : posture === 'chair' ? 2.6 : (visiting() ? visitX() : p.x * .9) + camOff) + panX, -3.0, 2.75); cv3.x = damp(cv3.x, want, 4.5, dt);
   const hw = Math.max(3.95, 7.3 * cam.aspect) * cv3.z, D = Math.min(13, hw / cam.aspect / (2 * Math.tan(20 * PI / 180))), tz = .3; cam.position.set(cv3.x * .93, cv3.y + D * .165, tz + D); cam.lookAt(cv3.x, cv3.y, tz);
 }
-let thY = 140; const bv = V(), th = $('#think'), tctx = $('#tg').getContext('2d'); function stepBubble(dt) { bubT -= dt; th.classList.toggle('on', (gaming && !!match) || sad); th.classList.toggle('wish', sad); if (bubT < 0) bub.classList.remove('on'); C.skull.getWorldPosition(bv); if (posture === 'bed') bv.x += .2; bv.y += (posture === 'bed' ? 1.0 : C.look.frog ? 1.25 : 1.02) * K; bv.project(cam); const w = bub.offsetWidth / 2 + 10, x = (bv.x + 1) / 2 * W, y = (1 - bv.y) / 2 * H, X = clamp(x, w, W - w); bub.style.translate = `${X - bub.offsetWidth / 2}px ${Math.max(96, y - bub.offsetHeight - 8)}px`; { const tw = th.offsetWidth, tX = clamp(x, tw / 2 + 6, W - tw / 2 - 6), top = bubT > 0 ? y - bub.offsetHeight - 8 - th.offsetHeight * .82 : y - th.offsetHeight - 2; thY = damp(thY, Math.max(112, top), 12, dt); th.style.transform = `translate(${tX - tw / 2}px,${thY}px)`; } bub.style.setProperty('--tail', clamp(x - X + bub.offsetWidth / 2, 22, bub.offsetWidth - 22) + 'px'); }
+let thY = 140; const bv = V(), th = $('#think'), tctx = $('#tg').getContext('2d'); function stepBubble(dt) { bubT -= dt; th.classList.toggle('on', (gaming && !!match) || sad); th.classList.toggle('wish', sad); if (bubT < 0) bub.classList.remove('on'); const bw = bubWho || C; bw.skull.getWorldPosition(bv); if (posture === 'bed') bv.x += .2; bv.y += (posture === 'bed' ? 1.0 : C.look.frog ? 1.25 : 1.02) * K; bv.project(cam); const w = bub.offsetWidth / 2 + 10, x = (bv.x + 1) / 2 * W, y = (1 - bv.y) / 2 * H, X = clamp(x, w, W - w); bub.style.translate = `${X - bub.offsetWidth / 2}px ${Math.max(96, y - bub.offsetHeight - 8)}px`; { const tw = th.offsetWidth, tX = clamp(x, tw / 2 + 6, W - tw / 2 - 6), top = bubT > 0 ? y - bub.offsetHeight - 8 - th.offsetHeight * .82 : y - th.offsetHeight - 2; thY = damp(thY, Math.max(112, top), 12, dt); th.style.transform = `translate(${tX - tw / 2}px,${thY}px)`; } bub.style.setProperty('--tail', clamp(x - X + bub.offsetWidth / 2, 22, bub.offsetWidth - 22) + 'px'); }
 let last = 0, tick = 0, scr = 0, wasStudy = false;
 function frame(dt) {
-  stepAct(dt); stepChair(dt); C.talking = Voice.speaking; C.update(dt); stepFX(dt);
+  stepAct(dt); stepChair(dt); C.talking = Voice.speaking && bubWho === C; C.update(dt); stepGuest(dt); stepFX(dt);
   if (phone.visible && selfieOn) { phone.position.copy(C.arm.R.end.position); phone.position.y += .16; phone.position.z += .06; phone.rotation.set(-.12, -.3, PI / 2); } else if (phone.visible) { phone.rotation.set(0, 0, 0); phone.position.copy(C.arm.L.end.position).add(C.arm.R.end.position).multiplyScalar(.5); phone.position.z += .04; phone.position.y += .06; }
   RM.doorOpen = damp(RM.doorOpen, RM.doorT, 9, dt); RM.door.rotation.y = RM.doorOpen * 1.5; const b = RM.blanket; b.scale.y = damp(b.scale.y, RM.blanketH, 7, dt); b.position.x = damp(b.position.x, RM.blanketX, 7, dt); b.scale.x = RM.blanketX > .5 ? .86 : 1; b.position.y = .69 + b.scale.y * .2; RM.bear.position.y = .98 + (b.scale.y - .45) * .42; C.root.visible = !(locked && RM.doorOpen < .03);
   DIM = damp(DIM, dimT, 2.5, dt); applyLight(); if (!ny) glow.intensity = damp(glow.intensity, studying ? .5 : 0, 4, dt); stepNY(dt); RM.gem.rotation.y += dt; RM.bear.rotation.z = Math.sin(C.time * .8) * .02;

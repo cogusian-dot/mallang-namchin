@@ -26,12 +26,13 @@ function buildHands(C) {
   C.open = 0; C.openT = 0;
 }
 const qE = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
-Object.assign(Character.prototype, {
+const handMixin = {
   grip(k, n, q) { const a = this.arm[k]; if (!n || n === 'mitt') { a.grip = ''; } else { if (!a.grip) a.gq.copy(a.end.quaternion); a.grip = n; if (q) a.gt.copy(q); } for (const r in a.rig) a.rig[r].visible = r === (a.grip || 'mitt'); },
   ungrip() { this.grip('L'); this.grip('R'); this.openT = 0; },
-  tipTo(k, p, q) { const a = this.arm[k], o = a.grip === 'chop' ? TIP : PIN; if (q) a.gt.copy(q); this.handW(k, p.clone().sub(o.clone().multiplyScalar(K).applyQuaternion(a.gt))); },
+  tipTo(k, p, q) { const a = this.arm[k], o = a.grip === 'chop' ? TIP : PIN; if (q) a.gt.copy(q); this.handW(k, p.clone().sub(o.clone().multiplyScalar(this.kk || K).applyQuaternion(a.gt))); },
   mouthW(z = .8, x = 0, y = -.27) { return this.skull.localToWorld(V(x, y, z)); },
-});
+};
+Object.assign(Character.prototype, handMixin);
 // ── 한 입씩 줄어드는 음식 ──
 function bitten(stage) { // 피자 조각: 뾰족한 끝부터 이빨 자국대로 사라져요. 0 그대로 ~ 3 테두리만
   const g = grp(), w = TAU / 6 * .94, R = .53, cut = [0, .17, .32, .45][stage], a0 = PI / 2 - w / 2, a1 = PI / 2 + w / 2, at = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];

@@ -19,7 +19,7 @@ function stepNY(dt) {
   RM.led.visible = nyDark < .25;
   if (!ny) { if ($('#count').textContent || $('#blow').classList.contains('on')) { $('#count').textContent = ''; $('#blow').classList.remove('on'); } return; }
   let n = 0; for (const f of ny.flames) if (f.visible) { n++; const s = f.s ?? 1, t = C.time * 9 + f.position.x * 30; f.scale.set(s, s * (1 + Math.sin(t) * .1 + Math.sin(t * 2.3) * .06), s); f.rotation.x = (ny.blow || 0) * -.9 + 0; f.rotation.z = Math.sin(t * .7) * .08; }
-  glow.color.set('#FFAE5C'); glow.position.copy(ny.at).add(V(0, .85, .25)); glow.distance = 6; focus = Math.max(focus, .2); glow.intensity = damp(glow.intensity, n * .62 * (1 + Math.sin(C.time * 11) * .05 + Math.sin(C.time * 17) * .04), 12, dt);
+  glow.color.set('#FFAE5C'); glow.position.copy(ny.at).add(V(0, .85, .25)); glow.distance = 6; glow.intensity = damp(glow.intensity, n * .62 * (1 + Math.sin(C.time * 11) * .05 + Math.sin(C.time * 17) * .04), 12, dt);
 }
 function endNY() { if (!ny) return; ny = null; nyDarkT = 0; glow.intensity = 0; glow.color.copy(GLOW0.c); glow.position.copy(GLOW0.p); glow.distance = 4; }
 const ny1 = y => new Date(y, 0, 1).getTime();
@@ -27,13 +27,14 @@ function checkNY() { // 1초마다: 자정 30초 전이거나, 새해 첫날 처
   if (ny || (act && act.key === 'newyear') || (pending && pending[3] === 'newyear')) return; const d = NOW(), Y = d.getFullYear();
   if (d.getMonth() === 11 && d.getDate() === 31 && S.ny < Y + 1 && ny1(Y + 1) - d < 32e3) startNY(Y + 1, ny1(Y + 1), false); else if (d.getMonth() === 0 && d.getDate() === 1 && S.ny < Y) startNY(Y, 0, false);
 }
-const startNY = (Y, at, pre) => { closePops(); if (sheet.classList.contains('on')) closeSheet(); $('#dock').classList.remove('chatting'); focus = 0; panX = 0; run('newyear', A.newyear(Y, at, pre), false, 'newyear'); };
+const startNY = (Y, at, pre) => { closePops(); if (sheet.classList.contains('on')) closeSheet(); $('#dock').classList.remove('chatting'); focus = 0; panX = 0; const was = visiting(); keepG = was; if (was) { act.gen.return(); act = null; } keepG = false; run('newyear', A.newyear(Y, at, pre), false, 'newyear'); visitBtn(); };
 const previewNY = () => { const d = NOW(), Y = d.getFullYear() + (d.getMonth() > 5 ? 1 : 0); startNY(Y, d.getTime() + 9e3, true); };
 const song = [[392, 1], [523, 1.5], [523, .5], [523, 1], [659, 1], [587, 1.5], [523, .5], [587, 1], [659, 1], [523, 1.5], [523, .5], [659, 1], [784, 1], [880, 2.4]]; // 올드 랭 사인
 A.newyear = function* (Y, at, pre) {
-  const cx = 0, tz = 1.4; try {
-    if (posture !== 'floor' || Math.hypot(root.position.x - cx, root.position.z - .2) > .1) yield* walk(cx, .2, 2.8); yield* turn(0, .2); RM.table.position.set(cx, 0, tz); RM.table.visible = true; RM.table.scale.setScalar(.01); Sound.pop(); food = cakeModel(Y); food.position.set(cx, .458, tz); food.scale.setScalar(.01); scene.add(food);
-    ny = { flames: food.flames, at: food.position.clone(), blow: 0 }; sit('floor'); C.T.hy = .62; C.hands(-.45, .7, .3); C.expr('happy', 'grin', { blush: .6 }); say(at ? '곧 새해다\n같이 세자' : '채랭아 새해야\n같이 촛불 끄자', 4);
+  const cx = 0, tz = 1.4, hx = -.7, gx = .72, g = guest(); try {
+    const here = visiting(); if (!here) { g.root.position.set(3.1, 0, .9); g.posture = 'floor'; asG(() => { C.reset(true); C.expr('happy', 'open', { blush: .7 }); }); g.root.visible = true; Sound.ding(); }
+    yield* both((function* () { if (posture !== 'floor' || Math.hypot(root.position.x - hx, root.position.z - .2) > .1) yield* walk(hx, .2, 2.8); yield* turn(.2, .2); })(), (function* () { if (Math.hypot(root.position.x - gx, root.position.z - .2) > .1) yield* walk(gx, .2, 2.6); yield* turn(-.2, .2); if (!here) { say('재혁아 나 왔당!!', 1.6); yield* wait(1.3, e => vpose('cheer', e)); root.position.y = 0; } })()); RM.table.position.set(cx, 0, tz); RM.table.visible = true; RM.table.scale.setScalar(.01); Sound.pop(); food = cakeModel(Y); food.position.set(cx, .458, tz); food.scale.setScalar(.01); scene.add(food);
+    ny = { flames: food.flames, at: food.position.clone(), blow: 0, two: true }; asG(() => { C.reset(); }); sit('floor'); C.T.hy = .62; C.hands(-.45, .7, .3); C.expr('happy', 'grin', { blush: .6 }); say(at ? '곧 새해다\n같이 세자' : '채랭아 새해야\n같이 촛불 끄자', 4);
     yield* wait(1.1, e => { const s = Math.min(1, e * 4), b = s + Math.sin(s * PI) * .25; RM.table.scale.setScalar(b * .88); food.scale.setScalar(Math.min(1, Math.max(.01, (e - .15) * 4))); });
     // 카운트다운: 진짜 시계에 맞춰요
     let shown = 99; const cnt = $('#count'); while (at && at - NOW() > 0) { const s = Math.ceil((at - NOW()) / 1000); if (s !== shown) { shown = s; if (s <= 10) { cnt.textContent = s; cnt.classList.remove('pop'); void cnt.offsetWidth; cnt.classList.add('pop'); Sound.pluck(s <= 3 ? 784 : 523); C.boing(1.4); if (s === 3) say('셋!', 1); if (s === 2) say('둘!', 1); if (s === 1) say('하나!', 1); } } const w = Math.sin(C.time * 6); C.hands(-.55, .85 + w * .08, .3, .55, .85 - w * .08, .3); C.T.hZ = w * .05; yield; } cnt.textContent = '';
@@ -53,7 +54,8 @@ A.newyear = function* (Y, at, pre) {
     // 불 켜고 새해 인사
     Sound.snap(); dimT = 0; nyDarkT = 0; $('#flash').classList.remove('on'); C.expr('happy', 'grin', { blush: .95 }); C.boing(4); Sound.tada(); say('채랭아\n새해 복 많이 받아!!', 4.2); let b = 0; yield* wait(4.4, e => { if (e > b) { b += .55; burst(pick(['star', 'heart']), 9, V(cx + rand(-1.1, 1.1), rand(2, 2.9), .7), 2); if (b < 3) Sound.pop(); } const h = Math.abs(Math.sin(e * 6)); C.hands(-.66, 1.15 + h * .12, .2); C.T.hy = .62 + h * .06; C.T.hZ = Math.sin(e * 6) * .08; });
     C.T.hZ = 0; C.T.hy = .62; C.expr('happy', 'smile', { blush: .95 }); say('작년에 제일 잘한 일은 너 만난 거야. 올해도 옆에 꼭 붙어 있을게. 사랑해 채현아.', 9); Sound.love(); burst('heart', 12, headTop(.4), 1.8); gain({ happy: 20 }, 20); yield* wait(9, e => { C.hands(-.62, .9 + Math.sin(e * 5) * .06, .42, .62, .9 - Math.sin(e * 5) * .06, .42); C.T.hZ = Math.sin(e * 2.4) * .09; });
-  } finally { endNY(); $('#count').textContent = ''; $('#blow').classList.remove('on'); }
+    asG(() => say('나두 사랑해\n올해두 내꺼얌', 3.4)); yield* wait(3.2, e => { C.T.hZ = Math.sin(e * 4) * .08; }); ny.two = false; endNY(); RM.table.visible = false; scene.remove(food); food = null; asG(() => C.reset()); C.reset(); yield* cuddle(true); yield* leave();
+  } finally { endNY(); hideG(); lastVisit = C.time; setTimeout(visitBtn); $('#count').textContent = ''; $('#blow').classList.remove('on'); }
 };
 $('#blow').onclick = () => { Sound.init(); if (ny) ny.go = true; };
 setInterval(() => { if (!document.hidden && !window.__pause) checkNY(); }, 1000);

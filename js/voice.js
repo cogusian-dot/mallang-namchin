@@ -35,9 +35,9 @@ const Voice = {
   clean(s) { // 글자 그대로 읽으면 이상한 것들 다듬기
     return s.replace(/\([^)]*\)/g, '').replace(/([가-힣])([ㅏ-ㅣ]+)/g, (_, c, v) => c + '아'.repeat(Math.min(2, v.length))).replace(/[ㄱ-ㅎㅏ-ㅣ]+/g, ' ').replace(/[;~—"“”]+/g, ' ').replace(/^\s*(\d+)\.\s/, '$1번. ').replace(/([.!?…])\n+/g, '$1 ').replace(/\n+/g, '. ').replace(/\s+([.!?…,])/g, '$1').replace(/\s+/g, ' ').trim();
   },
-  say(text, chat) {
+  say(text, chat, as) {
     const now = performance.now(), s = this.clean(text); if (!this.t || !this.name || !Sound.on || document.hidden || now < this.wait || !/[가-힣A-Za-z0-9]/.test(s) || /^\d+!?$/.test(s)) return;
-    if (!chat && this.busy === 2) return; const id = ++this.token; this.busy = chat ? 2 : 1; const o = { voice: this.name }; // 채팅 답을 읽는 중에는 혼잣말로 끊지 않아요
+    if (!chat && this.busy === 2) return; const id = ++this.token; this.busy = chat ? 2 : 1; const o = { voice: as || this.name }; // 채팅 답을 읽는 중에는 혼잣말로 끊지 않아요
     this.t.speak(s, o).catch(e => { const c = e && e.code; if (c === 'rate_limited') this.wait = performance.now() + 30000; else if (c === 'not_granted') { this.t = null; this.onReady && this.onReady(); } else if (id === this.token && !this.unlocked) this.missed = [text, now]; }).then(() => { if (id === this.token) { this.busy = 0; this.speaking = false; } });
   },
   touch() { const first = !this.unlocked; this.unlocked = true; if (first) this.firstAt = performance.now(); const m = this.missed; this.missed = null; if (m && performance.now() - m[1] < 15000) this.say(m[0]); else if (first && this.t && this.t.unlock) this.t.unlock(); }, // 첫 터치 전에 못 읽은 인사
