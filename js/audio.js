@@ -13,5 +13,6 @@ const Sound = (() => {
     door: () => { tone(240, 330, .22, .05, 'sawtooth'); tone(130, 60, .16, .4, 'sine', .3); }, grumble: () => { tone(95, 60, .3, .35, 'sawtooth'); tone(80, 130, .3, .22, 'sawtooth', .28); }, plop: () => { tone(700, 200, .1, .25); tone(320, 620, .09, .2, 'sine', .09); },
     flush: () => { tone(300, 180, .1, .25, 'square'); noise(2.6, 1500, 260, .5, .7, .1, 'lowpass'); noise(1.7, 700, 180, .3, 3, .6); for (let i = 0; i < 6; i++) tone(rand(160, 260), rand(90, 130), .13, .2, 'sine', 1.7 + i * .17); },
     tada: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i === 3 ? .5 : .13, .18, 'triangle', i * .11)), key: () => noise(.03, 3000, 2200, .07, 2), huff: () => noise(.22, 700, 1300, .09, 1), wiggle: () => { tone(300, 380, .09, .16, 'triangle'); tone(380, 300, .09, .16, 'triangle', .1); },
+    blow: () => { noise(1.1, 900, 420, .3, .8); noise(.9, 2400, 1200, .1, 1, .05); },
     pluck: f => { tone(f, f, .7, .09, 'triangle'); }, snore: () => noise(1, 180, 320, .1, 4), up: () => [659, 784, 988, 1319].forEach((f, i) => tone(f, f, .22, .16, 'triangle', i * .09)) };
 })();

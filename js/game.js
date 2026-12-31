@@ -1,11 +1,11 @@
 'use strict';
 const $ = s => document.querySelector(s), stage = $('#stage');
 // ── 저장되는 상태 ──
-const S = { name: '재혁이', hunger: 70, energy: 80, happy: 70, exp: 0, train: 0, voice: 'rounded', look: { ...DEFAULT_LOOK }, photos: {}, t: Date.now(), needToilet: false };
+const S = { name: '재혁이', hunger: 70, energy: 80, happy: 70, exp: 0, train: 0, voice: 'rounded', look: { ...DEFAULT_LOOK }, photos: {}, t: Date.now(), needToilet: false, ny: 0 };
 let lsT = 0, db = null, assets = null, dirty = false; const DOC = 'game/state', LSK = 'mallang-namchin';
 const hourNow = () => window.__hour ?? (new Date().getHours() + new Date().getMinutes() / 60);
 const isNight = () => { const h = hourNow(); return h >= 0 && h < 8; };
-function applySave(o) { if (!o) return; if (VOICES.some(v => v[0] === o.voice)) S.voice = Voice.name = o.voice; for (const k of ['name', 'hunger', 'energy', 'happy', 'exp', 'train', 't', 'needToilet']) if (typeof o[k] === typeof S[k]) S[k] = o[k]; if (S.name === '남친') S.name = '재혁이'; if (o.look) for (const k in LOOKS) if (LOOKS[k].some(x => x[0] === o.look[k])) S.look[k] = o.look[k]; if (o.photos) S.photos = { ...o.photos }; const h = clamp((Date.now() - S.t) / 36e5, 0, 48); S.hunger = Math.max(20, S.hunger - h * 5); S.energy = clamp(S.energy + h * 6, 0, 100); S.happy = Math.max(35, S.happy - h * 1.5); S.t = Date.now(); }
+function applySave(o) { if (!o) return; if (VOICES.some(v => v[0] === o.voice)) S.voice = Voice.name = o.voice; for (const k of ['name', 'hunger', 'energy', 'happy', 'exp', 'train', 't', 'needToilet', 'ny']) if (typeof o[k] === typeof S[k]) S[k] = o[k]; if (S.name === '남친') S.name = '재혁이'; if (o.look) for (const k in LOOKS) if (LOOKS[k].some(x => x[0] === o.look[k])) S.look[k] = o.look[k]; if (o.photos) S.photos = { ...o.photos }; const h = clamp((Date.now() - S.t) / 36e5, 0, 48); S.hunger = Math.max(20, S.hunger - h * 5); S.energy = clamp(S.energy + h * 6, 0, 100); S.happy = Math.max(35, S.happy - h * 1.5); S.t = Date.now(); }
 let saving = false; async function save(force) { S.t = Date.now(); const o = JSON.parse(JSON.stringify(S)); try { localStorage.setItem(LSK, JSON.stringify(o)); } catch (e) { } dirty = true; if (!force || !db || saving) return; saving = true; dirty = false; try { await db.doc(DOC).set(o); } catch (e) { dirty = true; } saving = false; }
 
 // ── 장면 ──
@@ -45,9 +45,10 @@ let lastSaid = ''; function say(t, d, chat) { t = AB.make(dots(t)); lastSaid = t
 // ── 행동 엔진: 각 행동은 제너레이터, 새 행동이 오면 바로 갈아타요 ──
 let doneFlag = false, nightOver = false, patT = 0, buttT = 0; const throwDone = () => { doneFlag = true; }; // wait를 일찍 끝내기
 let act = null, posture = 'floor', idleT = 1.2, lastAuto = '', pending = null, locked = false, hurry = false;
-const STATUS = { idle: '뒹굴뒹굴 쉬는 중', study: '클로드로 편입수학 푸는 중', phone: '와리하는 중', music: '노래 듣는 중', eat: '냠냠 먹는 중', pushup: '푸시업 하는 중', pullup: '철봉 하는 중', nap: '낮잠 자는 중', night: '밤잠 자는 중', toilet: '화장실에 있는 중', react: '채현이랑 노는 중', reply: '채현이랑 얘기 중', mutter: '혼잣말 하는 중', tease: '채현이 놀리는 중' };
+const STATUS = { idle: '뒹굴뒹굴 쉬는 중', study: '클로드로 편입수학 푸는 중', phone: '와리하는 중', music: '노래 듣는 중', eat: '냠냠 먹는 중', pushup: '푸시업 하는 중', pullup: '철봉 하는 중', nap: '낮잠 자는 중', night: '밤잠 자는 중', toilet: '화장실에 있는 중', react: '채현이랑 노는 중', reply: '채현이랑 얘기 중', mutter: '혼잣말 하는 중', tease: '채현이 놀리는 중', newyear: '새해 맞이하는 중' };
 const setStatus = k => { $('#status').textContent = STATUS[k] || k; S.actName = STATUS[k] || k; };
 function run(name, gen, byUser, key = name) {
+  if (act && act.key === 'newyear') return; // 새해 장면은 끝까지
   if (locked) { pending = [name, gen, byUser, key]; if (!hurry) say('잠깐만\n나 지금 나가!'); hurry = true; return; }
   if (act) { act.gen.return(); act = null; } resetProps(); act = { name, gen, byUser, key }; setStatus(name); gen.next(); syncBtns();
 }
@@ -193,7 +194,7 @@ const A = {
     yield* walk(0, .75, 2.2); yield* turn(0); C.expr('happy', 'grin', { blush: .55 }); Sound.tada(); say(pick(['시원하네 ㅋㅋ', '시원하게 싸고 왔다'])); burst('star', 8, headTop(.2), 1.8); gain({ happy: 5, hunger: rubbed ? -4 : 0 }, 5); C.T.lean = -.12; C.T.hX = -.1; yield* wait(2.6, e => { C.hands(-.44, .12, .16); C.T.elbow = 1.2; C.T.hy = .58 + Math.abs(Math.sin(e * 5)) * .05; C.T.hZ = Math.sin(e * 5) * .07; }); C.reset(); },
   * hello(i) { const [t, eye, mouth, k] = HELLO[i]; yield* stand(); yield* turn(0, .15); C.expr(eye, mouth, { blush: .7 }); C.boing(3); say(t, 4.5); Sound.love(); if (k === 'heart') burst('heart', 8, headTop(.3), 1.6); if (k === 'star') burst('star', 10, headTop(.3), 2);
     yield* wait(3.6, e => { if (k === 'poop') { C.hands(-.5, .22, .18); C.T.elbow = 1.2; C.T.hZ = .16 + Math.sin(e * 4) * .03; C.T.lean = .12; } else { const h = k === 'star' ? Math.abs(Math.sin(e * 7)) * Math.max(0, 1 - e / 2.6) : 0; root.position.y = h * .32; k === 'star' ? C.hands(-.66, 1.2, .15) : C.hands(-.53, .16, .1, .74, 1.02 + Math.sin(e * 12) * .1, .25); C.T.hZ = Math.sin(e * 6) * .08; } }); root.position.y = 0; C.reset(); yield* wait(.3); },
-* mutter() { const o = pick(OFTEN.filter(x => x !== A.lastM)); A.lastM = o; yield* act1(o); },
+* mutter() { const q = season(), o = q && Math.random() < .5 ? pick(q) : pick(OFTEN.filter(x => x !== A.lastM)); A.lastM = o; yield* act1(o); },
   * tease() { const o = pick(TEASE.filter(x => x !== A.lastT)); A.lastT = o; yield* act1(o, { tease: true }); },
   * reply([text, k, tz]) { yield* act1([text, k], { tease: tz, quiet: true, dur: clamp(1.6 + text.length * .07, 2.4, 6) }); },
   // ── 만졌을 때 ──
@@ -251,7 +252,7 @@ function* act1([text, k], { tease = false, quiet = false, dur = 3.2 } = {}) { //
   C.reset(); C.expr('open', 'smile'); yield* wait(.4);
 }
 const HELLO = [['채현이 등장!', 'happy', 'grin', 'star'], ['채랭 보고싶었어', 'happy', 'smile', 'heart'], ['왜 이제와~ 똥싸고 왔어?', 'half', 'flat', 'poop']]; // 들어올 때 인사
-function greet() { let last = -1; try { last = +(localStorage.getItem(LSK + '-hi') ?? -1); } catch (e) { } const i = pick([0, 1, 2].filter(x => x !== last)); try { localStorage.setItem(LSK + '-hi', i); } catch (e) { } go('hello', i, false); }
+function greet() { const q = season(); if (q) { const o = pick(q); return run('react', act1(o, { dur: clamp(2 + o[0].length * .07, 3.4, 7) }), false, 'hello'); } let last = -1; try { last = +(localStorage.getItem(LSK + '-hi') ?? -1); } catch (e) { } const i = pick([0, 1, 2].filter(x => x !== last)); try { localStorage.setItem(LSK + '-hi', i); } catch (e) { } go('hello', i, false); }
 const NAMES = { hug: 'react', hello: 'react', pat: 'react', squish: 'react', pull: 'react', kiss: 'react', chest: 'react', butt: 'react', tickle: 'react' };
 const go = (k, arg, user = true) => { run(NAMES[k] || (k === 'sleep' ? (arg ? 'night' : 'nap') : k), A[k](arg), user, k); };
 function auto() { // 스스로 하는 일 고르기
@@ -339,7 +340,7 @@ $('#file').addEventListener('change', async e => {
   msg.textContent = ok ? '벽에 붙였어요!' : '벽에 붙였지만 저장은 안 됐어요. 새로 열면 사라질 수 있어요.'; say(pick(['잘 나왔네', '이거 계속 붙여놔야지'])); gain({ happy: 5 }, 3);
 });
 // 채팅
-let asking = false; $('#chat').addEventListener('submit', async e => { e.preventDefault(); const q = $('#msg').value.trim(); if (!q || asking) return; Sound.init(); $('#msg').value = ''; closePops(); if (/놀려|놀리/.test(q) && !/마|말/.test(q) && !locked) { focus = 5; go('tease'); return; } asking = true; $('#send').disabled = true; focus = 3; say('음', 60); const love = LOVE_RE.test(q); const a = await Talk.reply(q.slice(0, 300), { name: S.name, act: S.actName, hunger: S.hunger, energy: S.energy }); asking = false; $('#send').disabled = false; Sound.pop(); chatHold = performance.now() + clamp(3 + a.length * .1, 4, 16) * 1000; say(a, clamp(3 + a.length * .1, 4, 16), true); C.boing(1.4); focus = 5;
+let asking = false; $('#chat').addEventListener('submit', async e => { e.preventDefault(); const q = $('#msg').value.trim(); if (!q || asking) return; Sound.init(); $('#msg').value = ''; closePops(); if (/놀려|놀리/.test(q) && !/마|말/.test(q) && !locked) { focus = 5; go('tease'); return; } if (/케이크|케익|촛불/.test(q)) { previewNY(); return; } asking = true; $('#send').disabled = true; focus = 3; say('음', 60); const love = LOVE_RE.test(q); const a = await Talk.reply(q.slice(0, 300), { name: S.name, act: S.actName, hunger: S.hunger, energy: S.energy }); asking = false; $('#send').disabled = false; Sound.pop(); chatHold = performance.now() + clamp(3 + a.length * .1, 4, 16) * 1000; say(a, clamp(3 + a.length * .1, 4, 16), true); C.boing(1.4); focus = 5;
   const [mk, tz] = moodOf(a, HEAVY.test(q)), free = !act || ['idle', 'mutter', 'tease', 'reply', 'hello', 'music', 'study'].includes(act.key); if (free && !locked) go('reply', [a, mk, tz]); else if (act && act.key !== 'sleep' && !locked) { const E = (tz && SLY[mk]) || FACE[mk]; C.expr(E[0], E[1], E[2]); }
   if (love) { burst('heart', 7, headTop(.4), 1.4); gain({ happy: 5 }, 3);  } else gain({ happy: 2 }, 2); });
 
@@ -358,7 +359,7 @@ function frame(dt) {
   stepAct(dt); stepChair(dt); C.talking = Voice.speaking; C.update(dt); stepFX(dt);
   if (phone.visible && selfieOn) { phone.position.copy(C.arm.R.end.position); phone.position.y += .16; phone.position.z += .06; phone.rotation.set(-.12, -.3, PI / 2); } else if (phone.visible) { phone.rotation.set(0, 0, 0); phone.position.copy(C.arm.L.end.position).add(C.arm.R.end.position).multiplyScalar(.5); phone.position.z += .04; phone.position.y += .06; }
   RM.doorOpen = damp(RM.doorOpen, RM.doorT, 9, dt); RM.door.rotation.y = RM.doorOpen * 1.5; const b = RM.blanket; b.scale.y = damp(b.scale.y, RM.blanketH, 7, dt); b.position.x = damp(b.position.x, RM.blanketX, 7, dt); b.scale.x = RM.blanketX > .5 ? .86 : 1; b.position.y = .69 + b.scale.y * .2; RM.bear.position.y = .98 + (b.scale.y - .45) * .42; C.root.visible = !(locked && RM.doorOpen < .03);
-  DIM = damp(DIM, dimT, 2.5, dt); applyLight(); glow.intensity = damp(glow.intensity, studying ? .5 : 0, 4, dt); RM.gem.rotation.y += dt; RM.bear.rotation.z = Math.sin(C.time * .8) * .02;
+  DIM = damp(DIM, dimT, 2.5, dt); applyLight(); if (!ny) glow.intensity = damp(glow.intensity, studying ? .5 : 0, 4, dt); stepNY(dt); RM.gem.rotation.y += dt; RM.bear.rotation.z = Math.sin(C.time * .8) * .02;
   if ((scr += dt) > .06) { scr = 0; if (studying) RM.drawScreen('claude', studyT); else if (wasStudy) RM.drawScreen('idle'); wasStudy = studying; if (gaming && match) drawPhoneGame(tctx, 320, 180, C.time, match); } if (bopping) RM.led.material.emissive.setHSL((C.time * .12) % 1, .8, .6);
   if ((tick += dt) > 15) { tick = 0; S.hunger = Math.max(0, S.hunger - 1.1); S.energy = Math.max(0, S.energy - (act && act.key === 'sleep' ? 0 : .5)); hud(); save(true); if (!studying) RM.drawScreen('idle'); RM.setSky(hourNow()); }
   stepCam(dt); stepBubble(dt); stepSelfie(); R3.render(scene, cam);
@@ -368,7 +369,7 @@ function boot() {
   try { const o = JSON.parse(localStorage.getItem(LSK)); lsT = o && o.t || 0; applySave(o); } catch (e) { } C.setLook(S.look); C.bulk = 1 + Math.min(.3, S.train * .02); hud(); setStatus('idle'); thumbs(); for (let i = 0; i < DEF; i++) loadPhoto(i); Talk.init(); Voice.onReady = () => { syncVoice(); if (!$('#p-closet').hidden && sheet.classList.contains('on')) openCloset(); }; Voice.init();
   if (window.claude && claude.use) { claude.use('assets').then(a => assets = a).catch(() => { }); claude.use('db').then(async d => { if (!d) return; const s = await d.doc(DOC).get(); const o = s.exists ? s.data() : null; if (o && (o.t || 0) > lsT) { applySave(JSON.parse(JSON.stringify(o))); C.setLook(S.look); syncVoice(); C.bulk = 1 + Math.min(.3, S.train * .02); hud(); for (let i = 0; i < DEF; i++) if (S.photos[i]) loadPhoto(i); } db = d; }).catch(() => { }); }
   const h = window.claude && claude.hot; if (h) { h.snapshot && h.snapshot(() => ({ draft: $('#msg').value })); const d = x => { if (x && x.draft) { $('#msg').value = x.draft; $('#dock').classList.add('chatting'); } }; h.ready ? h.ready(d) : d(h.data); }
-  document.fonts && document.fonts.load('20px Jua', '화장실GG').then(() => { RM.setSign(false); RM.drawScreen('idle'); RM.neonTex.redraw(RM.neonDraw); RM.posters.forEach(p => p.material.map.redraw(p.userData.f)); }).catch(() => { });
+  document.fonts && document.fonts.load('20px Jua', '화장실').then(() => { RM.setSign(false); RM.drawScreen('idle'); }).catch(() => { });
   if (US.special()) { say(US.special(), 7); setTimeout(() => { burst('heart', 12, headTop(.4), 1.8); burst('star', 8, headTop(.4), 2.2); }, 600); } else greet(); let away = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { Voice.stop(); away = Date.now(); save(true); } else if (away && Date.now() - away > 18e4 && !locked && !(act && act.key === 'sleep')) greet(); }); requestAnimationFrame(loop); $('#load').classList.add('gone'); setTimeout(() => $('#hint').classList.add('gone'), 9000);
 }
-boot();
+addEventListener('load', boot);
