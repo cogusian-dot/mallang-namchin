@@ -51,7 +51,7 @@ function run(name, gen, byUser, key = name) {
   if (locked) { pending = [name, gen, byUser, key]; if (!hurry) say('잠깐만\n나 지금 나가!'); hurry = true; return; }
   if (act) { act.gen.return(); act = null; } resetProps(); act = { name, gen, byUser, key }; setStatus(name); gen.next(); syncBtns();
 }
-function resetProps() { RM.table.visible = RM.bar.visible = false; studying = false; sad = false; match = null; arms.visible = false; selfieOn = false; C.heartHands.visible = false; C.glasses.visible = S.look.glasses; C.buttT = 0; C.zit.visible = false; C.hips.rotation.z = 0; $('#b-hug').classList.remove('want'); phone.visible = false; C.headphones.visible = false; RM.deskHp.visible = true; RM.blanketH = .45; RM.blanketX = .45; dimT = 0; C.face.mess = 0; gaming = false; bopping = false; camOff = 0; if (food) { scene.remove(food); food = null; } if (piece) { piece.parent && piece.parent.remove(piece); piece = null; } C.arm.R.end.visible = true; }
+function resetProps() { RM.table.visible = RM.bar.visible = false; studying = false; sad = false; match = null; arms.visible = false; selfieOn = false; C.heartHands.visible = false; C.glasses.visible = S.look.glasses; C.buttT = 0; C.zit.visible = false; C.hips.rotation.z = 0; $('#b-hug').classList.remove('want'); phone.visible = false; C.headphones.visible = false; RM.deskHp.visible = true; RM.blanketH = .45; RM.blanketX = .45; dimT = 0; C.face.mess = 0; gaming = false; bopping = false; camOff = 0; if (food) { scene.remove(food); food = null; } if (piece) { piece.parent && piece.parent.remove(piece); piece = null; } C.arm.R.end.visible = true; C.ungrip(); }
 let camOff = 0, food = null, piece = null, gaming = false, bopping = false, studying = false, studyT = 0;
 const phone = grp(C.tilt); { box(phone, '#23222A', .56, .29, .045, 0, 0, 0, .03); box(phone, '#5C86A8', .13, .1, .02, .17, .06, .03, .02); for (const y of [.035, .085]) { const l = ell(phone, M('#15151B', { r: .2 }), .022, .022, .012, .17, y, .042); } ell(phone, M('#4B4A55'), .03, .03, .006, -.05, 0, .024); } phone.visible = false;
 function* wait(t, fn) { let e = 0; while (e < t) { const dt = yield; e += dt; fn && fn(e, dt); if (doneFlag) { doneFlag = false; return; } } }
@@ -118,16 +118,10 @@ const A = {
     else if (k === 'look') yield* wait(3, e => { C.T.hY = Math.sin(e * 2.1) * .6; C.T.hZ = Math.sin(e * 2.1) * .08; });
     else { sit('floor'); C.hands(-.3, .72, .42, .5, .02, .2); C.T.hZ = .12; C.expr('half', 'flat'); yield* wait(5); } C.reset(); yield* wait(.4); },
   * eat(k) {
-    const F = FOODS[k], cx = clamp(root.position.x, -.6, .5); yield* walk(cx, .2, 2.6); yield* turn(0); const tz = 1.2; RM.table.position.set(cx, 0, tz); RM.table.visible = true; RM.table.scale.setScalar(.01); Sound.pop(); fx('puff', V(cx - .5, .4, tz + .2), V(-.3, .3, 0), .5); fx('puff', V(cx + .5, .4, tz + .2), V(.3, .3, 0), .5);
-    const mk = F.make(); food = mk.g; food.position.set(cx, .47, tz); food.scale.setScalar(.01); scene.add(food); sit('floor'); C.expr('happy', 'grin'); say(k === 'noodle' ? '오이 없는 냉면이네\n좋네' : k === 'tteok' ? '채현이랑 청년다방 또 가야지' : `${F.name} 좋네`);
+    const F = FOODS[k], cx = clamp(root.position.x, -.6, .5); yield* walk(cx, .2, 2.6); yield* turn(0); const tz = 1.34; RM.table.position.set(cx, 0, tz); RM.table.visible = true; RM.table.scale.setScalar(.01); Sound.pop(); fx('puff', V(cx - .5, .4, tz + .2), V(-.3, .3, 0), .5); fx('puff', V(cx + .5, .4, tz + .2), V(.3, .3, 0), .5);
+    const mk = F.make(); food = mk.g; food.position.set(cx, .47, tz); food.scale.setScalar(.01); scene.add(food); sit('floor'); C.T.hy = .5; C.expr('happy', 'grin'); say(k === 'noodle' ? '오이 없는 냉면이네\n좋네' : k === 'tteok' ? '채현이랑 청년다방 또 가야지' : `${F.name} 좋네`);
     C.hands(-.45, .75, .3); yield* wait(1.1, e => { const s = Math.min(1, e * 4), b = s + Math.sin(s * PI) * .25; RM.table.scale.setScalar(b * .88); food.scale.setScalar(Math.min(1, Math.max(.01, (e - .15) * 4))); });
-    C.handK = 12; const n = Math.min(5, mk.parts.length); let left = [...mk.parts];
-    for (let i = 0; i < n; i++) {
-      C.T.lean = .22; C.T.hX = .12; C.expr('open', 'open'); const src = left.pop(); C.handW('R', V(cx + .18, .84, tz - .2)); C.handW('L', V(cx - .46, .58, tz - .28)); yield* wait(.45);
-      src.visible = false; piece = F.bite(); piece.position.set(0, -.12, .02); piece.scale.setScalar(.95); C.arm.R.end.add(piece); Sound.pop(); C.T.lean = .08; C.T.hX = 0;
-      yield* wait(.5, () => { const m = V(.16, -.2, .98); C.skull.localToWorld(m); C.handW('R', m); }); k === 'noodle' ? Sound.slurp() : 0; yield* wait(k === 'noodle' ? .4 : .12, (e) => { piece && piece.scale.setScalar(Math.max(.1, .95 - e * 2)); });
-      C.arm.R.end.remove(piece); piece = null; C.boing(1.2); C.hands(-.45, .5, .4, .42, .5, .42); C.expr('happy', 'chew', { puff: 1, blush: .55 }); let c = 0; yield* wait(1.15, e => { const s = Math.sin(e * 17); C.face.puff = .75 + s * .4; C.T.hZ = Math.sin(e * 8.5) * .05; if (Math.floor(e * 5) > c) { c++; Sound.chew(); } }); if (i === 1) say(pick(F.say));
-    }
+    yield* Eat[k](cx, tz, mk.parts, () => say(pick(F.say))); C.ungrip(); C.handK = 14; C.T.lean = C.T.hX = 0;
     C.expr('happy', 'grin', { blush: .6 }); C.hands(-.2, .32, .45); say(pick(['배부르다\n잘 먹었어', '배부르고 등 따숩고 행복', '한 그릇 더 가능'])); burst('heart', 4, headTop(.5), .9); gain({ hunger: 38, happy: 6 }, 9); S.needToilet = true; yield* wait(1.8, e => { C.T.sway = Math.sin(e * 5) * .06; }); },
   * pushup() {
     const cx = clamp(root.position.x, -.6, .6), fx0 = cx - .95 * K; yield* walk(fx0, .95, 2.4); yield* turn(PI / 2); camOff = .85; say(pick(['오늘 푸쉬업 해야대\n못하면 못자', '어제보다 10개 더'])); C.rate = 8; C.handK = 30;
