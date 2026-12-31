@@ -59,8 +59,16 @@ const root = C.root;
 const angTo = (a, b) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d; };
 function* turn(y, t = .28) { const a = root.rotation.y, d = angTo(a, y); if (Math.abs(d) < .02) return; yield* wait(t, e => { root.rotation.y = a + d * Math.min(1, e / t) ** .6; }); }
 function* hop(x, y, z, yaw, t = .42, h = .55) { const p = root.position.clone(), a = root.rotation.y, d = angTo(a, yaw); C.sqV += 2; Sound.boing(); yield* wait(t, e => { const u = Math.min(1, e / t); root.position.set(p.x + (x - p.x) * u, p.y + (y - p.y) * u + Math.sin(u * PI) * h, p.z + (z - p.z) * u); root.rotation.y = a + d * u; }); C.sqV += 3; }
-const EXIT = { bed: [-2.3, .1], chair: [1.3, .2] };
-function* stand() { C.reset(); if (posture !== 'floor') { const [x, z] = EXIT[posture] || [0, .75]; posture = 'floor'; yield* hop(x, 0, z, 0, .38); } else if (root.position.y > .01) yield* hop(root.position.x, 0, root.position.z, 0, .2, .1); }
+const EXIT = { bed: [-2.3, .1] };
+// 의자: 앉아 있으면 의자가 몸과 같이 돌고, 방 쪽으로 돌린 뒤 좌석 앞으로만 오르내려요(팔걸이·등받이를 안 뚫게)
+const SEAT = V(1.72, 0, -1.17), OUT = -.55, CH_OUT = V(SEAT.x + Math.sin(OUT) * 1.35, 0, SEAT.z + Math.cos(OUT) * 1.35); let chairOut = 0;
+function stepChair(dt) { const c = RM.chair, on = posture === 'chair'; if (chairOut > 0) chairOut -= dt; c.rotation.y = on ? root.rotation.y - .07 : damp(c.rotation.y, chairOut > 0 ? OUT : .95, 7, dt); }
+function* seatMove(up) { // up: 바닥→좌석, 아니면 좌석→바닥
+  const T = C.T, lap = (a, b, u) => a + (b - a) * clamp(u, 0, 1), sm = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }; C.rate = 18; C.handK = 18; C.hands(-.42, .3, .3);
+  yield* wait(.62, e => { chairOut = .5; const q = Math.min(1, e / .58), u = up ? 1 - q : q, d = sm(u); root.position.lerpVectors(SEAT, CH_OUT, d); root.rotation.y = OUT;
+    const h = lap(1.02 / K, .58, sm((d - .42) / .5)) + Math.sin(PI * clamp(d / .7, 0, 1)) * .1; T.hy = C.P.hy = h; const f = sm((d - .1) / .75); for (const [k, s] of [['FL', -1], ['FR', 1]]) T[k].set(s * .19, lap(.58, .08, f), lap(.5, .03, sm((d - .45) / .5))); T.lean = Math.sin(PI * d) * .16; });
+}
+function* stand() { if (posture === 'chair') { C.reset(); sit('chair'); C.hands(-.42, .3, .3); yield* turn(OUT, .38); chairOut = 1; posture = 'floor'; yield* seatMove(false); C.reset(); Sound.step(); return; } if (posture === 'floor' && Math.hypot(root.position.x - SEAT.x, root.position.z - SEAT.z) < 1.1) { const d = root.position.distanceTo(SEAT) / 1.35; C.reset(); yield* hop(CH_OUT.x, 0, CH_OUT.z, OUT, .25 + .15 * (1 - d), .25); return; } C.reset(); if (posture !== 'floor') { const [x, z] = EXIT[posture] || [0, .75]; posture = 'floor'; yield* hop(x, 0, z, 0, .38); } else if (root.position.y > .01) yield* hop(root.position.x, 0, root.position.z, 0, .2, .1); }
 function* walk(x, z, sp = 1.9) {
   yield* stand(); const p = root.position, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < .08) return;
   yield* turn(Math.atan2(dx, dz), .2); let t = 0, n = 0; C.rate = 16; C.handK = 22; const u = [dx / d, dz / d], sx = p.x, sz = p.z, f = sp * 3.1;
@@ -201,7 +209,7 @@ const A = {
 function* waitH(t) { let e = 0; while (e < t && !hurry) e += yield; }
 function* wake() { C.expr('half', 'o'); RM.blanketH = .45; dimT = 0; yield* stand(); C.expr('happy', 'o'); say(pick(['잘 잤다', '개운하네'])); yield* wait(1.6, e => { C.hands(-.55, 1.45, -.1); C.T.sway = Math.sin(e * 3) * .15; }); C.reset(); }
 function* trot(x, z, hold, sp = 3) { const p = root.position, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), sx = p.x, sz = p.z; yield* turn(Math.atan2(dx, dz), .12); let n = 0; C.handK = 22; yield* wait(d / sp, e => { const q = Math.min(1, e * sp / d); p.x = sx + dx * q; p.z = sz + dz * q; const w = e * 19, s = Math.sin(w), c = Math.cos(w); C.T.FL.set(-.13, .08 + Math.max(0, c) * .13, s * .15); C.T.FR.set(.13, .08 + Math.max(0, -c) * .13, -s * .15); C.T.sway = s * .07; hold ? hold() : C.hands(-.5, .25, -s * .2, .5, .25, s * .2); if (w / PI > n) { n++; Sound.step(); } }); C.reset(); }
-function* toChair() { yield* walk(1.2, -.35); posture = 'chair'; C.reset(); sit('chair'); yield* hop(1.72, 0, -1.17, 1.02, .45, .5); C.handK = 18; }
+function* toChair() { if (posture !== 'chair') { chairOut = 9; yield* walk(CH_OUT.x, CH_OUT.z); chairOut = 1; yield* turn(OUT, .25); yield* seatMove(true); posture = 'chair'; } C.reset(); sit('chair'); yield* turn(1.02, .4); C.handK = 18; }
 function* workoutEnd() { camOff = 0; yield* stand(); yield* turn(0); C.expr('happy', 'grin', { blush: .7 }); Sound.tada(); S.train++; C.bulk = 1 + Math.min(.3, S.train * .02); say(pick(['하루도 안 빠졌어', '오늘 운동 완료!!', '팔뚝 터질 것 같아', '팔 좀 봐봐'])); burst('star', 6, headTop(.2), 1.6); gain({ energy: -12, hunger: -8, happy: 5 }, 10); C.hands(-.72, .95, .12, .72, .95, .12); C.T.elbow = 1.5; yield* wait(1.9, e => { const p = Math.sin(e * 7) * .06; C.hands(-.72 + p, .98, .12, .72 - p, .98, .12); C.T.hy = .57 + Math.abs(p) * .4; }); C.reset(); }
 
 // 답변 문장 → 몸짓
@@ -347,7 +355,7 @@ function stepCam(dt) {
 let thY = 140; const bv = V(), th = $('#think'), tctx = $('#tg').getContext('2d'); function stepBubble(dt) { bubT -= dt; th.classList.toggle('on', (gaming && !!match) || sad); th.classList.toggle('wish', sad); if (bubT < 0) bub.classList.remove('on'); C.skull.getWorldPosition(bv); if (posture === 'bed') bv.x += .2; bv.y += (posture === 'bed' ? 1.0 : C.look.frog ? 1.25 : 1.02) * K; bv.project(cam); const w = bub.offsetWidth / 2 + 10, x = (bv.x + 1) / 2 * W, y = (1 - bv.y) / 2 * H, X = clamp(x, w, W - w); bub.style.translate = `${X - bub.offsetWidth / 2}px ${Math.max(96, y - bub.offsetHeight - 8)}px`; { const tw = th.offsetWidth, tX = clamp(x, tw / 2 + 6, W - tw / 2 - 6), top = bubT > 0 ? y - bub.offsetHeight - 8 - th.offsetHeight * .82 : y - th.offsetHeight - 2; thY = damp(thY, Math.max(112, top), 12, dt); th.style.transform = `translate(${tX - tw / 2}px,${thY}px)`; } bub.style.setProperty('--tail', clamp(x - X + bub.offsetWidth / 2, 22, bub.offsetWidth - 22) + 'px'); }
 let last = 0, tick = 0, scr = 0, wasStudy = false;
 function frame(dt) {
-  stepAct(dt); C.talking = Voice.speaking; C.update(dt); stepFX(dt);
+  stepAct(dt); stepChair(dt); C.talking = Voice.speaking; C.update(dt); stepFX(dt);
   if (phone.visible && selfieOn) { phone.position.copy(C.arm.R.end.position); phone.position.y += .16; phone.position.z += .06; phone.rotation.set(-.12, -.3, PI / 2); } else if (phone.visible) { phone.rotation.set(0, 0, 0); phone.position.copy(C.arm.L.end.position).add(C.arm.R.end.position).multiplyScalar(.5); phone.position.z += .04; phone.position.y += .06; }
   RM.doorOpen = damp(RM.doorOpen, RM.doorT, 9, dt); RM.door.rotation.y = RM.doorOpen * 1.5; const b = RM.blanket; b.scale.y = damp(b.scale.y, RM.blanketH, 7, dt); b.position.x = damp(b.position.x, RM.blanketX, 7, dt); b.scale.x = RM.blanketX > .5 ? .86 : 1; b.position.y = .69 + b.scale.y * .2; RM.bear.position.y = .98 + (b.scale.y - .45) * .42; C.root.visible = !(locked && RM.doorOpen < .03);
   DIM = damp(DIM, dimT, 2.5, dt); applyLight(); glow.intensity = damp(glow.intensity, studying ? .5 : 0, 4, dt); RM.gem.rotation.y += dt; RM.bear.rotation.z = Math.sin(C.time * .8) * .02;
