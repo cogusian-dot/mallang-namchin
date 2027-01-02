@@ -2,7 +2,8 @@
 const NOW = () => new Date(Date.now() + (window.__off || 0));
 const YE = [['채랭아 올해 고생 많았어', 'love'], ['오늘이 올해 마지막 날이야', 'explain'], ['올해 제일 잘한 일\n채현이 만난 거', 'love'], ['이따 12시에\n같이 촛불 끄자', 'cheer'], ['채랭아 올해 고생 많았어. 올해 제일 잘한 일은 너 만난 거야. 내년에도 옆에 있을게. 사랑해.', 'love']];
 const NYL = [['채랭아 새해 복 많이 받아', 'love'], ['새해 첫날부터 채랭이 보니까 좋네', 'giggle'], ['올해도 말랑하자 채랭아', 'giggle'], ['올해는 편입 꼭 붙을게', 'proud'], ['해피뉴이어 채랭아', 'cheer']];
-const season = () => { const d = NOW(), m = d.getMonth(), n = d.getDate(); return m === 11 && n >= 30 ? (n === 31 ? YE : [YE[0], YE[2]]) : m === 0 && n <= 3 ? NYL : null; };
+const NY_ON = false; // 새해 이벤트·연말/새해 인사 스위치
+const season = () => { if (!NY_ON) return null; const d = NOW(), m = d.getMonth(), n = d.getDate(); return m === 11 && n >= 30 ? (n === 31 ? YE : [YE[0], YE[2]]) : m === 0 && n <= 3 ? NYL : null; };
 const GLYPH = { 0: [[.5, 1], [.1, .8], [.08, .3], [.5, 0], [.92, .3], [.9, .8], [.5, 1]], 1: [[.2, .78], [.55, 1], [.55, .5], [.55, 0]], 2: [[.08, .76], [.3, .99], [.78, .95], [.86, .62], [.45, .28], [.08, .02], [.5, .0], [.94, .02]], 3: [[.1, .9], [.6, 1], [.85, .75], [.45, .54], [.9, .3], [.6, 0], [.08, .1]], 4: [[.7, 0], [.7, 1], [.05, .3], [.95, .3]], 5: [[.9, 1], [.2, .98], [.15, .56], [.7, .6], [.88, .25], [.5, 0], [.08, .1]], 6: [[.8, .95], [.3, .75], [.1, .3], [.5, 0], [.88, .28], [.5, .55], [.15, .35]], 7: [[.06, .96], [.5, .98], [.92, .97], [.62, .5], [.4, 0]], 8: [[.5, .54], [.15, .78], [.5, 1], [.85, .78], [.5, .54], [.1, .25], [.5, 0], [.9, .25], [.5, .54]], 9: [[.85, .65], [.5, .45], [.12, .72], [.5, 1], [.88, .7], [.75, .3], [.4, 0]] };
 const flameMat = [['#FFB02E', .92], ['#FFF9DC', 1]].map(([c, o]) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, toneMapped: false }));
 function flameG(p, s = 1) { const g = grp(p), a = add(g, SPH, flameMat[0], 0, .045 * s, 0, false), b = add(g, SPH, flameMat[1], 0, .034 * s, .026 * s, false); a.scale.set(.034 * s, .068 * s, .034 * s); b.scale.set(.018 * s, .038 * s, .018 * s); a.receiveShadow = b.receiveShadow = false; g.visible = false; return g; }
@@ -23,7 +24,7 @@ function stepNY(dt) {
 }
 function endNY() { if (!ny) return; ny = null; nyDarkT = 0; glow.intensity = 0; glow.color.copy(GLOW0.c); glow.position.copy(GLOW0.p); glow.distance = 4; }
 const ny1 = y => new Date(y, 0, 1).getTime();
-function checkNY() { // 1초마다: 자정 30초 전이거나, 새해 첫날 처음 열었을 때
+function checkNY() { if (!NY_ON) return; // 1초마다: 자정 30초 전이거나, 새해 첫날 처음 열었을 때
   if (ny || (act && act.key === 'newyear') || (pending && pending[3] === 'newyear')) return; const d = NOW(), Y = d.getFullYear();
   if (d.getMonth() === 11 && d.getDate() === 31 && S.ny < Y + 1 && ny1(Y + 1) - d < 32e3) startNY(Y + 1, ny1(Y + 1), false); else if (d.getMonth() === 0 && d.getDate() === 1 && S.ny < Y) startNY(Y, 0, false);
 }

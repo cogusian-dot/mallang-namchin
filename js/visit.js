@@ -32,10 +32,10 @@ const CONVO = [
   [['g', '와리 이겼엉?!', 'cheer'], ['h', '나 너무 쎈데? ㅎㅎ', 'proud'], ['g', '지면 내가 안아줄겡', 'love'], ['h', '그럼 질래', 'giggle']],
   [['g', '나 진짜 많이 먹었어 (진지)', 'think'], ['h', '더 먹어\n귀여우니까', 'love'], ['g', '재혁이 최고당', 'cheer']],
 ];
-const VF = { nod: ['open', 'smile'], giggle: ['happy', 'grin', { blush: .75 }], sly: ['half', 'smirk', { blush: .5 }], mad: ['half', 'pout', { browA: -1, blush: .6 }], tongue: ['wink', 'tongue', { blush: .7 }], think: ['open', 'o'], love: ['happy', 'grin', { blush: .95 }], proud: ['happy', 'smirk', { blush: .6 }], cheer: ['happy', 'open', { blush: .7 }] };
+const VF = { sorryS: ['open', 'smile', { blush: .7, browA: 1 }], nod: ['open', 'smile'], giggle: ['happy', 'grin', { blush: .75 }], sly: ['half', 'smirk', { blush: .5 }], mad: ['half', 'pout', { browA: -1, blush: .6 }], tongue: ['wink', 'tongue', { blush: .7 }], think: ['open', 'o'], love: ['happy', 'grin', { blush: .95 }], proud: ['happy', 'smirk', { blush: .6 }], cheer: ['happy', 'open', { blush: .7 }] };
 function vpose(k, e) { // 지금 몸(C)으로 몸짓
   const T = C.T, w = (s) => Math.sin(e * s); T.hy = .58; T.lean = 0; T.hX = 0; T.sway = 0; T.hZ = w(4) * .05; T.elbow = 0;
-  if (k === 'giggle') { C.hands(-.2, .9, .6, .2, .9, .6); T.hy = .56 + Math.abs(w(13)) * .025; } else if (k === 'love') { C.hands(-.58, .85 + w(8) * .07, .42, .58, .85 - w(8) * .07, .42); T.hZ = w(5) * .1; } else if (k === 'proud') { C.hands(-.44, .14, .16); T.elbow = 1.2; T.lean = -.12; T.hX = -.12; }
+  if (k === 'sorryS') { C.hands(-.07, .62, .56, .07, .62, .56); T.hX = .1; T.lean = .08; } else if (k === 'giggle') { C.hands(-.2, .9, .6, .2, .9, .6); T.hy = .56 + Math.abs(w(13)) * .025; } else if (k === 'love') { C.hands(-.58, .85 + w(8) * .07, .42, .58, .85 - w(8) * .07, .42); T.hZ = w(5) * .1; } else if (k === 'proud') { C.hands(-.44, .14, .16); T.elbow = 1.2; T.lean = -.12; T.hX = -.12; }
   else if (k === 'mad') { C.hands(.2, .5, .46, -.2, .44, .5); T.elbow = .6; T.hy = .58 + Math.max(0, w(12)) * .03; } else if (k === 'think') { C.hands(-.2, .46, .48, .16, .84, .64); T.hZ = .12; } else if (k === 'cheer') { const h = Math.abs(w(7)); root.position.y = h * .16; C.hands(-.62, 1.05 + h * .1, .15); } else if (k === 'tongue') { T.lean = .16; T.hZ = .14 + w(10) * .05; C.hands(-.42, .16, .16, .5, .98, .5); T.elbow = .8; } else if (k === 'sly') { C.hands(-.44, .16, .2, .4, .6, .5); T.hZ = .1; } else { C.hands(-.5, .2, .1); T.hX = Math.max(0, w(8)) * .12 * (e < 1.2); }
 }
 const vexpr = k => C.expr(...(VF[k] || VF.nod));
@@ -83,8 +83,8 @@ A.visit = function* (byUser) {
   try {
     lastVisit = C.time; visitQ = null; visitBtn(); yield* arrive(); yield* cuddle(true); visitEnd = C.time + (byUser ? 95 : 60); let step = 0;
     for (; ;) {
-      const q = visitQ; visitQ = null; if (q) { if (q[0] === 'bye') break; if (q[0] === 'eat') yield* dinner(FOODS[q[1]] ? q[1] : pick(Object.keys(FOODS))); else if (q[0] === 'hug') yield* cuddle(true); else if (q[0] === 'duo') yield* duoGame(); else if (q[0] === 'sleep') { yield* coSleep(); visitEnd = Math.max(visitEnd, C.time + 15); } step++; continue; }
-      if (C.time > visitEnd) break; if (step === 4 && isNight()) { step++; yield* coSleep(); continue; } if (step === 3) { step++; yield* duoGame(); continue; } if (step === 1) { step++; yield* dinner(pick(Object.keys(FOODS))); continue; } yield* side(); let i; do i = Math.floor(Math.random() * CONVO.length); while (i === lastC); lastC = i; yield* chat(CONVO[i]); step++; yield* wait(.6); if (step % 4 === 0) yield* cuddle(true);
+      const q = visitQ; visitQ = null; if (q) { if (q[0] === 'bye') break; if (q[0] === 'eat') yield* dinner(FOODS[q[1]] ? q[1] : pick(Object.keys(FOODS))); else if (q[0] === 'hug') yield* cuddle(true); else if (q[0] === 'duo') { yield* duoGame(); yield* duoAfter(); visitEnd = Math.max(visitEnd, C.time + 12); } else if (q[0] === 'sleep') { yield* coSleep(); visitEnd = Math.max(visitEnd, C.time + 15); } step++; continue; }
+      if (C.time > visitEnd) break; if (step === 4 && isNight()) { step++; yield* coSleep(); continue; } if (step === 3) { step++; yield* duoGame(); yield* duoAfter(); continue; } if (step === 1) { step++; yield* dinner(pick(Object.keys(FOODS))); continue; } yield* side(); let i; do i = Math.floor(Math.random() * CONVO.length); while (i === lastC); lastC = i; yield* chat(CONVO[i]); step++; yield* wait(.6); if (step % 4 === 0) yield* cuddle(true);
     }
     yield* leave(); lastVisit = C.time;
   } finally { visitDish(null); if (GA) asG(() => { if (piece) { piece.parent && piece.parent.remove(piece); piece = null; } C.ungrip(); C.reset(); }); if (!keepG) hideG(); setTimeout(visitBtn); }
